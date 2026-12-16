@@ -2,7 +2,7 @@ import { GfnEngine } from "../engine/engine.js";
 import { SignalingClient } from "../engine/signaling.js";
 import type { Incoming, SignalingEvents, SocketLike } from "../engine/signaling.js";
 import { EngineError } from "../engine/types.js";
-import type { SessionInfo, StreamSettings } from "../engine/types.js";
+import type { DeviceChallenge, SessionInfo, StreamSettings } from "../engine/types.js";
 import type { Challenge, Game, PreparedSession, Progress, SignalingIncoming } from "./api.js";
 import type { Catalog } from "./catalog.js";
 import type { SettingsStore } from "./settings.js";
@@ -21,7 +21,15 @@ export interface Emitters {
   signalingError(message: string): void;
 }
 
+/** Guarda o código de login pendente: se o Android recarregar o app enquanto o usuário aprova no navegador, o login continua. */
+export interface PendingLoginStore {
+  load(): Promise<DeviceChallenge | undefined>;
+  save(c: DeviceChallenge): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export interface ControllerDeps {
+  pending?: PendingLoginStore;
   engine: GfnEngine;
   catalog: Catalog;
   settings: SettingsStore;
@@ -64,29 +72,45 @@ export class AppController {
 
   async authStatus() { return { signedIn: await this.d.engine.restore() }; }
 
-  async login(): Promise<void> {
+  async hasPendingLogin(): Promise<boolean> {
+    const c = await this.d.pending?.load().catch(() => undefined);
+    return !!c && c.expiresAt > Date.now();
+  }
+
+  /** `resume`: continua o login pendente (salvo) em vez de pedir um código novo. */
+  async login(resume = false): Promise<void> {
     this.loginAbort?.abort();
     const abort = (this.loginAbort = new AbortController());
     const sleep = this.d.sleep ?? abortableSleep;
     const auth = this.d.engine.auth;
-    const challenge = await auth.startLogin();
+    let challenge = resume ? await this.d.pending?.load().catch(() => undefined) : undefined;
+    if (challenge && challenge.expiresAt <= Date.now()) { await this.d.pending?.clear().catch(() => undefined); challenge = undefined; }
+    if (!challenge) {
+      challenge = await auth.startLogin();
+      await this.d.pending?.save(challenge).catch(() => undefined);
+    }
     this.d.emit.challenge({
       userCode: challenge.userCode, verificationUri: challenge.verificationUri,
       verificationUriComplete: challenge.verificationUriComplete, expiresAt: challenge.expiresAt,
     });
+    let finished = false;
     try {
       for (;;) {
         const r = await auth.pollLogin(challenge);
         if (abort.signal.aborted) throw new EngineError("cancelled", "Login cancelled");
         if (r.status === "authorized") {
           await this.d.engine.store.save(r.tokens);
+          finished = true;
           await this.d.engine.restore();
           return;
         }
         if (r.status === "pending" || r.status === "slow_down") { await sleep(r.retryAfterMs, abort.signal); continue; }
+        finished = true;
         throw new EngineError(`login_${r.status}`, r.error);
       }
     } finally {
+      // Cancelado pelo usuário/novo login: descarta. Recarga do app (a página some sem passar aqui): o código segue salvo.
+      if (finished || (abort.signal.aborted && this.loginAbort === abort)) await this.d.pending?.clear().catch(() => undefined);
       if (this.loginAbort === abort) this.loginAbort = undefined;
     }
   }

@@ -16,7 +16,8 @@ export type SignalingIncoming =
 export interface GfnApi {
   auth: {
     status(): Promise<{ signedIn: boolean }>;
-    login(): Promise<void>;
+    login(resume?: boolean): Promise<void>;
+    hasPending(): Promise<boolean>;
     cancel(): Promise<void>;
     logout(): Promise<void>;
     onChallenge(cb: (c: Challenge) => void): () => void;

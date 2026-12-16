@@ -148,7 +148,7 @@ test("só abre links https da NVIDIA", () => {
 });
 
 // ---- controller ----
-function makeController(opts: { prepare?: (appId: string, o: any) => Promise<SessionInfo>; stops?: string[] } = {}) {
+function makeController(opts: { pending?: any; prepare?: (appId: string, o: any) => Promise<SessionInfo>; stops?: string[] } = {}) {
   const store = new MemoryTokenStore();
   const engine = new GfnEngine({ tokenStore: store });
   const info: SessionInfo = { sessionId: "sess-1", status: 2, phase: "ready", appId: "620", controlBase: "https://np.nvidiagrid.net/", signalingUrl: "wss://h/nvst/", iceServers: [{ urls: ["stun:x"] }], raw: { secret: 1 } };
@@ -158,6 +158,7 @@ function makeController(opts: { prepare?: (appId: string, o: any) => Promise<Ses
   const sig: any[] = [];
   const closed: string[] = [];
   const c = new AppController({
+    pending: opts.pending,
     engine, catalog: new Catalog((async () => ({ ok: true, status: 200, json: async () => [], text: async () => "" })) as any),
     settings: new SettingsStore(memKV()),
     socketFactory: () => { throw new Error("não usado"); },
@@ -226,4 +227,43 @@ test("controller: login recusado e cancelado", async () => {
   await assert.rejects(c.login(), { code: "login_access_denied" });
   (engine.auth as any).pollLogin = async () => { c.cancelLogin(); return { status: "pending", retryAfterMs: 1 }; };
   await assert.rejects(c.login(), { code: "cancelled" });
+});
+
+test("login pendente: sobrevive à recarga do app, é retomado sem pedir código novo e limpo ao terminar", async () => {
+  let saved: any;
+  const pending = { load: async () => saved, save: async (c: any) => { saved = c; }, clear: async () => { saved = undefined; } };
+  const tokens = { accessToken: "A", refreshToken: "R", expiresAt: Date.now() + 3_600_000 };
+  const chal = { deviceCode: "d", userCode: "ABCD", verificationUri: "https://v", verificationUriComplete: "https://v?c=1", intervalSeconds: 1, expiresAt: Date.now() + 60_000 };
+  // 1ª execução: abre o login e a página "some" (nunca termina o poll)
+  const first = makeController({ pending });
+  let started = 0;
+  (first.engine.auth as any).startLogin = async () => { started++; return chal; };
+  (first.engine.auth as any).pollLogin = () => new Promise(() => {});
+  void first.c.login();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(saved, chal);                         // ficou salvo
+  // 2ª execução (app recarregado): retoma
+  const second = makeController({ pending });
+  assert.equal(await second.c.hasPendingLogin(), true);
+  (second.engine.auth as any).startLogin = async () => { throw new Error("não deveria pedir código novo"); };
+  (second.engine.auth as any).pollLogin = async (c: any) => { assert.equal(c.deviceCode, "d"); return { status: "authorized", tokens }; };
+  await second.c.login(true);
+  assert.equal(second.events[0][1].userCode, "ABCD");
+  assert.equal(saved, undefined);                        // limpo após o sucesso
+  assert.deepEqual(await second.c.authStatus(), { signedIn: true });
+  // expirado: descarta e pede novo
+  saved = { ...chal, expiresAt: Date.now() - 1 };
+  const third = makeController({ pending });
+  assert.equal(await third.c.hasPendingLogin(), false);
+  let fresh = 0;
+  (third.engine.auth as any).startLogin = async () => { fresh++; return chal; };
+  (third.engine.auth as any).pollLogin = async () => ({ status: "authorized", tokens });
+  await third.c.login(true);
+  assert.equal(fresh, 1);
+  // cancelar apaga o pendente
+  const fourth = makeController({ pending });
+  (fourth.engine.auth as any).startLogin = async () => chal;
+  (fourth.engine.auth as any).pollLogin = async () => { fourth.c.cancelLogin(); return { status: "pending", retryAfterMs: 1 }; };
+  await assert.rejects(fourth.c.login(), { code: "cancelled" });
+  assert.equal(saved, undefined);
 });

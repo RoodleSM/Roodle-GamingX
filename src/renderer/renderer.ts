@@ -19,7 +19,7 @@ function toast(message: string) {
   el.textContent = message;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 8000);
+  toastTimer = setTimeout(() => (el.hidden = true), 15000);
 }
 
 // ---------- login ----------
@@ -31,10 +31,10 @@ api.auth.onChallenge(async (c) => {
   $("challenge").hidden = false;
 });
 
-async function doLogin() {
+async function doLogin(resume = false) {
   $<HTMLButtonElement>("btn-login").disabled = true;
   try {
-    await api.auth.login();
+    await api.auth.login(resume);
     $("challenge").hidden = true;
     await enterLibrary();
   } catch (e) {
@@ -43,7 +43,7 @@ async function doLogin() {
     $("challenge").hidden = true;
   } finally { $<HTMLButtonElement>("btn-login").disabled = false; }
 }
-$("btn-login").addEventListener("click", doLogin);
+$("btn-login").addEventListener("click", () => void doLogin());
 $("btn-open-login").addEventListener("click", () => void api.openExternal(challengeUrl));
 $("btn-cancel-login").addEventListener("click", () => void api.auth.cancel());
 $("btn-logout").addEventListener("click", async () => { await api.auth.logout(); show("login"); });
@@ -251,6 +251,11 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
 (async () => {
   try {
     const { signedIn } = await api.auth.status();
-    if (signedIn) await enterLibrary(); else show("login");
+    if (signedIn) await enterLibrary();
+    else {
+      show("login");
+      // O Android pode ter recarregado o app enquanto você aprovava o código no navegador: continua de onde parou.
+      if (await api.auth.hasPending()) void doLogin(true);
+    }
   } catch (e) { show("login"); toast(cleanError(e)); }
 })();

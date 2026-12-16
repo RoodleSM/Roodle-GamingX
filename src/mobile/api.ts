@@ -7,6 +7,7 @@ import { App } from "@capacitor/app";
 import type { GfnNativePlugin } from "./native.js";
 import { nativeFetch, nativeSocketFactory } from "./nativeNet.js";
 import { SecureTokenStore } from "./secureStore.js";
+import { SecurePendingLogin } from "./pendingLogin.js";
 
 class Bus<T> {
   private subs = new Set<(v: T) => void>();
@@ -27,6 +28,7 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
   const engine = new GfnEngine({ deviceId: loadDeviceId(kv), tokenStore: new SecureTokenStore(native), fetch: fetchFn });
   const c = new AppController({
     engine,
+    pending: new SecurePendingLogin(native),
     catalog: new Catalog(fetchFn),
     settings: new SettingsStore(kv),
     socketFactory: nativeSocketFactory(native),
@@ -36,7 +38,8 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
   return {
     auth: {
       status: () => c.authStatus(),
-      login: () => c.login(),
+      login: (resume) => c.login(!!resume),
+      hasPending: () => c.hasPendingLogin(),
       cancel: async () => c.cancelLogin(),
       logout: () => c.logout(),
       onChallenge: (cb) => challenge.on(cb),

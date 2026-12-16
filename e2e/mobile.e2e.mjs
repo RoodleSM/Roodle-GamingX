@@ -21,7 +21,8 @@ const url = "file://" + path.join(out, "index.html");
 
 const fakeNative = () => {
   const log = (window.__log = []);
-  const vault = (window.__vault = new Map());
+  const raw = () => { try { return JSON.parse(sessionStorage.getItem("__vault") || "[]"); } catch { return []; } };
+  const vault = (window.__vault = { get: (k) => new Map(raw()).get(k), set: (k, v) => { const m = new Map(raw()); m.set(k, v); sessionStorage.setItem("__vault", JSON.stringify([...m])); }, delete: (k) => { const m = new Map(raw()); m.delete(k); sessionStorage.setItem("__vault", JSON.stringify([...m])); }, entries: () => raw().filter(([k]) => k === "tokens") });
   const listeners = { wsMessage: [], wsClose: [] };
   const server = (window.__server = { pc: null, received: [], wsId: null, open: null });
   let tokenPolls = 0, sessionPolls = 0;
@@ -118,9 +119,14 @@ await page.waitForSelector("#view-login:not([hidden])");
 await page.tap("#btn-login");
 await page.waitForSelector("#challenge:not([hidden])", { timeout: 8000 }).catch(async (e) => { console.log("ERRORS", errors, await page.evaluate(() => window.__log), await page.textContent("#toast").catch(() => "")); throw e; });
 check("login mostra o código", (await page.textContent("#user-code")) === "ABCD-1234");
+// O Android pode recarregar o app enquanto o usuário aprova no navegador: o login tem que continuar.
+const preLog = await page.evaluate(() => window.__log);
+await page.reload();
+await page.waitForSelector("#challenge:not([hidden])", { timeout: 8000 }).then(() => check("após recarregar o app, o login pendente é retomado (mesmo código)", true), () => check("após recarregar o app, o login pendente é retomado (mesmo código)", false));
+check("o código continua o mesmo após a recarga", (await page.textContent("#user-code")) === "ABCD-1234");
 await page.waitForSelector("#view-library:not([hidden])", { timeout: 10000 });
 const lg = await page.evaluate(() => ({ log: window.__log, vault: [...window.__vault.entries()], h: window.__lastHeaders, ls: JSON.stringify({ ...localStorage }) }));
-check("login: authorize + token pelo HTTP nativo, com Origin e UA do OpenNOW", lg.log.some((l) => l.includes("/device/authorize")) && lg.h["/token"].Origin === "https://play.geforcenow.com" && /Steam Deck/.test(lg.h["/token"]["User-Agent"]));
+check("login: authorize + token pelo HTTP nativo, com Origin e UA do OpenNOW", preLog.some((l) => l.includes("/device/authorize")) && lg.h["/token"].Origin === "https://play.geforcenow.com" && /Steam Deck/.test(lg.h["/token"]["User-Agent"]));
 check("tokens foram para o cofre nativo e NÃO para o localStorage", lg.vault.length === 1 && lg.vault[0][1].includes("ID-SECRET") && !lg.ls.includes("SECRET"));
 
 // ---- biblioteca
