@@ -1,0 +1,33 @@
+{
+  "name": "gfn-mobile",
+  "version": "0.1.0",
+  "description": "Cliente Android não oficial para GeForce NOW (WebRTC), em Capacitor + TypeScript",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node scripts/build-renderer.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/*.test.js\"",
+    "e2e": "node e2e/mobile.e2e.mjs",
+    "android:add": "cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.5",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.24.0",
+    "events": "^3.3.0",
+    "qrcode": "^1.5.4",
+    "typescript": "^5.6.0"
+  }
+}

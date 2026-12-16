@@ -1,0 +1,158 @@
+import { GfnEngine } from "../engine/engine.js";
+import { SignalingClient } from "../engine/signaling.js";
+import type { Incoming, SignalingEvents, SocketLike } from "../engine/signaling.js";
+import { EngineError } from "../engine/types.js";
+import type { SessionInfo, StreamSettings } from "../engine/types.js";
+import type { Challenge, Game, PreparedSession, Progress, SignalingIncoming } from "./api.js";
+import type { Catalog } from "./catalog.js";
+import type { SettingsStore } from "./settings.js";
+
+export interface SignalingLike {
+  connect(timeoutMs?: number): Promise<void>;
+  sendPeerInfo(w: number, h: number): void;
+  sendPeer(payload: unknown): void;
+  close(): void;
+}
+
+export interface Emitters {
+  challenge(c: Challenge): void;
+  progress(p: Progress): void;
+  signaling(m: SignalingIncoming): void;
+  signalingError(message: string): void;
+}
+
+export interface ControllerDeps {
+  engine: GfnEngine;
+  catalog: Catalog;
+  settings: SettingsStore;
+  emit: Emitters;
+  /** Fábrica de WebSocket (plugin nativo no Android). */
+  socketFactory: () => SocketLike;
+  signalingFactory?: (info: SessionInfo, ev: SignalingEvents) => SignalingLike;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+const abortableSleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return reject(new EngineError("cancelled", "Cancelled"));
+    const t = setTimeout(() => { signal.removeEventListener("abort", onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(t); reject(new EngineError("cancelled", "Cancelled")); };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
+/** Só abre páginas https da NVIDIA (URL de verificação do login). */
+export function isAllowedExternal(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && !u.username && !u.password && (u.hostname === "nvidia.com" || u.hostname.endsWith(".nvidia.com"));
+  } catch { return false; }
+}
+
+const APP_ID = /^\d{1,12}$/;
+
+/** Toda a lógica do processo principal, sem depender do Electron (testável). */
+export class AppController {
+  private active?: { info: SessionInfo; signaling?: SignalingLike };
+  private loginAbort?: AbortController;
+  private prepareAbort?: AbortController;
+  private busy = false;
+  constructor(private d: ControllerDeps) {}
+
+  get activeSessionId() { return this.active?.info.sessionId; }
+  /** true enquanto há sessão ativa ou sendo alocada. */
+  get working() { return this.busy || !!this.active; }
+
+  async authStatus() { return { signedIn: await this.d.engine.restore() }; }
+
+  async login(): Promise<void> {
+    this.loginAbort?.abort();
+    const abort = (this.loginAbort = new AbortController());
+    const sleep = this.d.sleep ?? abortableSleep;
+    const auth = this.d.engine.auth;
+    const challenge = await auth.startLogin();
+    this.d.emit.challenge({
+      userCode: challenge.userCode, verificationUri: challenge.verificationUri,
+      verificationUriComplete: challenge.verificationUriComplete, expiresAt: challenge.expiresAt,
+    });
+    try {
+      for (;;) {
+        const r = await auth.pollLogin(challenge);
+        if (abort.signal.aborted) throw new EngineError("cancelled", "Login cancelled");
+        if (r.status === "authorized") {
+          await this.d.engine.store.save(r.tokens);
+          await this.d.engine.restore();
+          return;
+        }
+        if (r.status === "pending" || r.status === "slow_down") { await sleep(r.retryAfterMs, abort.signal); continue; }
+        throw new EngineError(`login_${r.status}`, r.error);
+      }
+    } finally {
+      if (this.loginAbort === abort) this.loginAbort = undefined;
+    }
+  }
+
+  cancelLogin() { this.loginAbort?.abort(); }
+
+  async logout() {
+    await this.stop().catch(() => undefined);
+    await this.d.engine.logout();
+  }
+
+  catalog(query: string): Promise<Game[]> { return this.d.catalog.list(typeof query === "string" ? query.slice(0, 100) : ""); }
+
+  settings() { return this.d.settings.get(); }
+  setSettings(partial: Partial<StreamSettings>) { return this.d.settings.set(partial as Record<string, unknown>); }
+
+  async prepare(appId: string, title?: string): Promise<PreparedSession> {
+    if (typeof appId !== "string" || !APP_ID.test(appId)) throw new EngineError("invalid_app_id", "Invalid game id");
+    if (this.busy || this.active) throw new EngineError("session_busy", "A session is already starting or running");
+    this.busy = true;
+    const abort = (this.prepareAbort = new AbortController());
+    try {
+      const info = await this.d.engine.prepare(appId, {
+        title: typeof title === "string" ? title.slice(0, 120) : undefined,
+        settings: this.d.settings.get(),
+        signal: abort.signal,
+        onProgress: (s) => this.d.emit.progress({ phase: s.phase, queuePosition: s.queuePosition, seatSetupStep: s.seatSetupStep }),
+      });
+      this.active = { info };
+      return { sessionId: info.sessionId, appId: info.appId, iceServers: info.iceServers };
+    } finally {
+      this.busy = false;
+      if (this.prepareAbort === abort) this.prepareAbort = undefined;
+    }
+  }
+
+  cancelPrepare() { this.prepareAbort?.abort(); }
+
+  /** O URL e o ID de sessão vêm do estado do main, nunca do renderer. */
+  async openSignaling(): Promise<void> {
+    const a = this.active;
+    if (!a?.info.signalingUrl) throw new EngineError("no_session", "No active session");
+    a.signaling?.close();
+    const ev: SignalingEvents = {
+      onMessage: (m: Incoming) => this.d.emit.signaling(m as SignalingIncoming),
+      onError: (e) => this.d.emit.signalingError(e.message),
+    };
+    const client = this.d.signalingFactory
+      ? this.d.signalingFactory(a.info, ev)
+      : new SignalingClient(a.info.sessionId, a.info.signalingUrl, ev, this.d.socketFactory());
+    a.signaling = client;
+    try { await client.connect(); } catch (e) { a.signaling = undefined; throw e; }
+  }
+  sendInfo(w: unknown, h: unknown) {
+    if (Number.isInteger(w) && Number.isInteger(h) && (w as number) > 0 && (h as number) > 0) this.active?.signaling?.sendPeerInfo(w as number, h as number);
+  }
+  sendPeer(payload: unknown) { if (payload && typeof payload === "object") this.active?.signaling?.sendPeer(payload); }
+  closeSignaling() { this.active?.signaling?.close(); if (this.active) this.active.signaling = undefined; }
+
+  /** Encerra o signaling e apaga a sessão na nuvem (idempotente). */
+  async stop(): Promise<void> {
+    this.cancelPrepare();
+    const a = this.active;
+    if (!a) return;
+    this.active = undefined;
+    a.signaling?.close();
+    await this.d.engine.cloudmatch.stop(a.info);
+  }
+}

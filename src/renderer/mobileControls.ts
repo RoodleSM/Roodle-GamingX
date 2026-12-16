@@ -1,0 +1,58 @@
+import type { StreamSession } from "../engine/stream.js";
+import type { KV } from "../core/settings.js";
+import { attachPads } from "./padInput.js";
+import { Trackpad, attachTrackpad } from "./touch.js";
+import { mountVirtualPad } from "./virtualPad.js";
+import { loadPrefs, savePrefs, type UiPrefs } from "./prefs.js";
+
+export interface MobileControls {
+  prefs: UiPrefs;
+  setPad(on: boolean): void;
+  setTrackpad(on: boolean): void;
+  setSensitivity(v: number): void;
+  setPadOpacity(v: number): void;
+  detach(): void;
+}
+
+export interface MobileControlsOptions {
+  stream: StreamSession;
+  /** Área sob o vídeo que recebe os toques do trackpad. */
+  surface: HTMLElement;
+  /** Contêiner onde o gamepad virtual é montado. */
+  padRoot: HTMLElement;
+  kv: KV;
+  haptic?: (ms: number) => void;
+  onGuide?: () => void;
+}
+
+/** Junta trackpad por toque + gamepad virtual + controles físicos num só ciclo de vida. */
+export function attachMobileControls(o: MobileControlsOptions): MobileControls {
+  const prefs = loadPrefs(o.kv);
+  const sink = {
+    move: (dx: number, dy: number) => o.stream.sendMouseMove(dx, dy),
+    button: (b: number, p: boolean) => o.stream.sendMouseButton(b, p),
+    wheel: (dx: number, dy: number) => o.stream.sendWheel(dx, dy),
+  };
+  const trackpad = new Trackpad(sink, { sensitivity: prefs.sensitivity });
+  const detachTouch = attachTrackpad(o.surface, trackpad);
+  const pad = mountVirtualPad(o.padRoot, o.haptic);
+  const detachPads = attachPads(o.stream, { virtual: () => (prefs.pad ? pad.model.snapshot() : undefined), onGuide: o.onGuide });
+
+  const apply = () => {
+    pad.setVisible(prefs.pad);
+    o.surface.style.pointerEvents = prefs.trackpad ? "auto" : "none";
+    if (!prefs.trackpad) trackpad.cancel();
+    o.padRoot.style.setProperty("--vpad-opacity", String(prefs.padOpacity));
+  };
+  apply();
+  const save = () => { savePrefs(o.kv, prefs); apply(); };
+
+  return {
+    prefs,
+    setPad(on) { prefs.pad = on; save(); },
+    setTrackpad(on) { prefs.trackpad = on; save(); },
+    setSensitivity(v) { prefs.sensitivity = Math.min(4, Math.max(0.5, v)); trackpad.sensitivity = prefs.sensitivity; save(); },
+    setPadOpacity(v) { prefs.padOpacity = Math.min(1, Math.max(0.2, v)); save(); },
+    detach() { detachTouch(); detachPads(); pad.destroy(); },
+  };
+}

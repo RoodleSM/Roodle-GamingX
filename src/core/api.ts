@@ -1,0 +1,51 @@
+import type { StreamSettings } from "../engine/types.js";
+
+export interface Game { id: string; title: string; store: string; imageUrl?: string }
+export interface Challenge { userCode: string; verificationUri: string; verificationUriComplete: string; expiresAt: number }
+export interface Progress { phase: string; queuePosition?: number; seatSetupStep?: number }
+export interface PreparedSession {
+  sessionId: string;
+  appId: string;
+  iceServers: { urls: string[]; username?: string; credential?: string }[];
+}
+export type SignalingIncoming =
+  | { type: "offer"; sdp: string }
+  | { type: "candidate"; candidate: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null } }
+  | { type: "closed"; reason: string };
+
+export interface GfnApi {
+  auth: {
+    status(): Promise<{ signedIn: boolean }>;
+    login(): Promise<void>;
+    cancel(): Promise<void>;
+    logout(): Promise<void>;
+    onChallenge(cb: (c: Challenge) => void): () => void;
+  };
+  openExternal(url: string): Promise<void>;
+  catalog: { list(query: string): Promise<Game[]> };
+  session: {
+    prepare(appId: string, title: string | undefined): Promise<PreparedSession>;
+    cancel(): Promise<void>;
+    stop(): Promise<void>;
+    onProgress(cb: (p: Progress) => void): () => void;
+  };
+  signaling: {
+    open(): Promise<void>;
+    sendInfo(width: number, height: number): void;
+    sendPeer(payload: unknown): void;
+    close(): void;
+    onMessage(cb: (m: SignalingIncoming) => void): () => void;
+    onError(cb: (message: string) => void): () => void;
+  };
+  settings: { get(): Promise<StreamSettings>; set(partial: Partial<StreamSettings>): Promise<StreamSettings> };
+  setFullscreen(on: boolean): void;
+}
+
+/** API do app Android: o mesmo contrato do desktop + botão voltar e vibração. */
+export interface MobileApi extends GfnApi {
+  onBack(cb: () => void): () => void;
+  vibrate(ms: number): void;
+  exitApp(): void;
+}
+
+declare global { interface Window { gfn: MobileApi } }

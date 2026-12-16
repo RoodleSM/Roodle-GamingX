@@ -1,0 +1,7 @@
+{
+  "appId": "dev.gfnclient.mobile",
+  "appName": "GFN Mobile",
+  "webDir": "www",
+  "backgroundColor": "#0b0d10",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false }
+}

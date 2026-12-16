@@ -1,0 +1,66 @@
+import { GfnEngine } from "../engine/engine.js";
+import { AppController, isAllowedExternal } from "../core/controller.js";
+import { Catalog } from "../core/catalog.js";
+import { SettingsStore, loadDeviceId, type KV } from "../core/settings.js";
+import type { Challenge, MobileApi, Progress, SignalingIncoming } from "../core/api.js";
+import { App } from "@capacitor/app";
+import type { GfnNativePlugin } from "./native.js";
+import { nativeFetch, nativeSocketFactory } from "./nativeNet.js";
+import { SecureTokenStore } from "./secureStore.js";
+
+class Bus<T> {
+  private subs = new Set<(v: T) => void>();
+  on(cb: (v: T) => void) { this.subs.add(cb); return () => { this.subs.delete(cb); }; }
+  emit(v: T) { for (const s of [...this.subs]) s(v); }
+}
+
+const memoryKV = (): KV => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
+export function safeKV(): KV { try { localStorage.getItem("x"); return localStorage; } catch { return memoryKV(); } }
+
+/**
+ * Implementa a mesma interface `GfnApi` do desktop, mas tudo roda dentro do WebView:
+ * o AppController é o mesmo código; a rede passa pelo plugin nativo.
+ */
+export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): MobileApi {
+  const challenge = new Bus<Challenge>(), progress = new Bus<Progress>(), sig = new Bus<SignalingIncoming>(), sigErr = new Bus<string>(), back = new Bus<void>();
+  const fetchFn = nativeFetch(native);
+  const engine = new GfnEngine({ deviceId: loadDeviceId(kv), tokenStore: new SecureTokenStore(native), fetch: fetchFn });
+  const c = new AppController({
+    engine,
+    catalog: new Catalog(fetchFn),
+    settings: new SettingsStore(kv),
+    socketFactory: nativeSocketFactory(native),
+    emit: { challenge: (v) => challenge.emit(v), progress: (v) => progress.emit(v), signaling: (v) => sig.emit(v), signalingError: (v) => sigErr.emit(v) },
+  });
+  void App.addListener("backButton", () => back.emit()).catch(() => undefined);
+  return {
+    auth: {
+      status: () => c.authStatus(),
+      login: () => c.login(),
+      cancel: async () => c.cancelLogin(),
+      logout: () => c.logout(),
+      onChallenge: (cb) => challenge.on(cb),
+    },
+    openExternal: async (url) => { if (isAllowedExternal(url)) await native.openExternal({ url }); },
+    catalog: { list: (q) => c.catalog(q) },
+    session: {
+      prepare: (id, title) => c.prepare(id, title),
+      cancel: async () => c.cancelPrepare(),
+      stop: () => c.stop(),
+      onProgress: (cb) => progress.on(cb),
+    },
+    signaling: {
+      open: () => c.openSignaling(),
+      sendInfo: (w, h) => c.sendInfo(w, h),
+      sendPeer: (p) => c.sendPeer(p),
+      close: () => c.closeSignaling(),
+      onMessage: (cb) => sig.on(cb),
+      onError: (cb) => sigErr.on(cb),
+    },
+    settings: { get: async () => c.settings(), set: async (p) => c.setSettings(p) },
+    setFullscreen: (on) => void native.setImmersive({ on }).catch(() => undefined),
+    onBack: (cb) => back.on(cb),
+    vibrate: (ms) => void native.vibrate({ ms }).catch(() => undefined),
+    exitApp: () => void App.exitApp().catch(() => undefined),
+  };
+}

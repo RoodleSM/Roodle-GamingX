@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.cloudflare.steamstatic.com; media-src 'self' blob:; connect-src 'self' https://localhost http://localhost; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>GFN Mobile</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <section id="view-login" class="view center">
+    <h1>GFN Mobile</h1>
+    <p class="muted">Cliente não oficial para GeForce NOW. Use a sua própria conta.</p>
+    <button id="btn-login" class="primary">Entrar com a NVIDIA</button>
+    <div id="challenge" class="card" hidden>
+      <p>Abra a página e confirme o código:</p>
+      <p id="user-code" class="code"></p>
+      <img id="qr" alt="QR code de login" width="180" height="180" />
+      <div class="row">
+        <button id="btn-open-login">Abrir página de login</button>
+        <button id="btn-cancel-login">Cancelar</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-library" class="view" hidden>
+    <header class="bar">
+      <input id="search" type="search" placeholder="Buscar jogo…" autocomplete="off" />
+      <form id="manual" class="row"><input id="manual-id" inputmode="numeric" pattern="\d{1,12}" placeholder="ID do app" size="8" /><button>Jogar</button></form>
+      <button id="btn-settings">Configurações</button>
+      <button id="btn-logout">Sair</button>
+    </header>
+    <p id="library-status" class="muted"></p>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="view-launch" class="view center" hidden>
+    <div class="spinner"></div>
+    <h2 id="launch-title">Preparando…</h2>
+    <p id="launch-detail" class="muted"></p>
+    <button id="btn-cancel-launch">Cancelar</button>
+  </section>
+
+  <section id="view-stream" class="view" hidden>
+    <video id="video" autoplay playsinline></video>
+    <div id="touch-surface" class="touch-surface"></div>
+    <div id="vpad-root" class="vpad-root"></div>
+    <div id="hint" class="hint">Arraste para mover o mouse · toque = clique · 2 dedos = botão direito/rolagem</div>
+    <pre id="stats" class="stats" hidden></pre>
+    <button id="btn-menu" class="menu-btn" aria-label="Menu">☰</button>
+    <div id="menu" class="sheet" hidden>
+      <label class="opt"><span>Gamepad virtual</span><input id="opt-pad" type="checkbox" /></label>
+      <label class="opt"><span>Toque como mouse</span><input id="opt-trackpad" type="checkbox" /></label>
+      <label class="opt"><span>Sensibilidade</span><input id="opt-sens" type="range" min="0.5" max="4" step="0.1" /></label>
+      <label class="opt"><span>Opacidade dos botões</span><input id="opt-opacity" type="range" min="0.2" max="1" step="0.05" /></label>
+      <div class="row"><button id="opt-stats">Estatísticas</button><button id="btn-menu-exit">Encerrar sessão</button></div>
+    </div>
+    <div id="confirm" class="modal" hidden>
+      <div class="card"><p>Encerrar a sessão de jogo?</p>
+        <div class="row"><button id="btn-exit-yes" class="primary">Encerrar</button><button id="btn-exit-no">Continuar</button></div></div>
+    </div>
+  </section>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form" class="card">
+      <h3>Configurações de stream</h3>
+      <label>Resolução <select name="resolution"><option>1280x720</option><option>1920x1080</option><option>2560x1440</option><option>3840x2160</option></select></label>
+      <label>FPS <select name="fps"><option>30</option><option>60</option><option>90</option><option>120</option></select></label>
+      <label>Bitrate máx. (kbps) <input name="maxBitrateKbps" type="number" min="5000" max="150000" step="1000" /></label>
+      <label>Codec <select name="codec"><option>H264</option><option>H265</option></select></label>
+      <label>Layout do teclado <select name="keyboardLayout"><option>en-US</option><option>pt-BR</option><option>pt-PT</option><option>es-ES</option><option>de-DE</option><option>fr-FR</option><option>it-IT</option><option>en-GB</option></select></label>
+      <div class="row"><button value="ok" class="primary">Salvar</button><button value="cancel" formnovalidate>Fechar</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="renderer.js"></script>
+</body>
+</html>

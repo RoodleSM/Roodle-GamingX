@@ -1,0 +1,256 @@
+import QRCode from "qrcode";
+import { StreamSession } from "../engine/stream.js";
+import type { Game, MobileApi, PreparedSession } from "../core/api.js";
+import type { StreamSettings } from "../engine/types.js";
+import { attachCapture } from "./capture.js";
+import { attachMobileControls, type MobileControls } from "./mobileControls.js";
+import { safeKV } from "../mobile/api.js";
+import { IpcSignaling } from "./ipcSignaling.js";
+import { cleanError, progressText } from "./progress.js";
+
+const api: MobileApi = window.gfn;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const views = ["login", "library", "launch", "stream"] as const;
+const show = (name: (typeof views)[number]) => views.forEach((v) => ($(`view-${v}`).hidden = v !== name));
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function toast(message: string) {
+  const el = $("toast");
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 8000);
+}
+
+// ---------- login ----------
+let challengeUrl = "";
+api.auth.onChallenge(async (c) => {
+  challengeUrl = c.verificationUriComplete;
+  $("user-code").textContent = c.userCode;
+  try { $<HTMLImageElement>("qr").src = await QRCode.toDataURL(c.verificationUriComplete, { margin: 1, width: 180 }); } catch { /* sem QR: o código basta */ }
+  $("challenge").hidden = false;
+});
+
+async function doLogin() {
+  $<HTMLButtonElement>("btn-login").disabled = true;
+  try {
+    await api.auth.login();
+    $("challenge").hidden = true;
+    await enterLibrary();
+  } catch (e) {
+    const m = cleanError(e);
+    if (!/cancel/i.test(m)) toast(`Login falhou: ${m}`);
+    $("challenge").hidden = true;
+  } finally { $<HTMLButtonElement>("btn-login").disabled = false; }
+}
+$("btn-login").addEventListener("click", doLogin);
+$("btn-open-login").addEventListener("click", () => void api.openExternal(challengeUrl));
+$("btn-cancel-login").addEventListener("click", () => void api.auth.cancel());
+$("btn-logout").addEventListener("click", async () => { await api.auth.logout(); show("login"); });
+
+// ---------- biblioteca ----------
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchSeq = 0;
+
+function tile(g: Game): HTMLElement {
+  const b = document.createElement("button");
+  b.className = "game";
+  b.type = "button";
+  const art = document.createElement("div");
+  art.className = "art";
+  if (g.imageUrl) {
+    const img = document.createElement("img");
+    img.src = g.imageUrl; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => img.remove());
+    art.append(img);
+  }
+  const t = document.createElement("div"); t.className = "t"; t.textContent = g.title;
+  const s = document.createElement("div"); s.className = "s"; s.textContent = g.store;
+  b.append(art, t, s);
+  b.addEventListener("click", () => void play(g.id, g.title));
+  return b;
+}
+
+async function loadLibrary(query: string) {
+  const seq = ++searchSeq;
+  $("library-status").textContent = "Carregando…";
+  try {
+    const games = await api.catalog.list(query);
+    if (seq !== searchSeq) return;
+    $("grid").replaceChildren(...games.map(tile));
+    $("library-status").textContent = games.length ? "" : "Nenhum jogo encontrado.";
+  } catch (e) {
+    if (seq === searchSeq) $("library-status").textContent = `Não foi possível carregar o catálogo: ${cleanError(e)}`;
+  }
+}
+$<HTMLInputElement>("search").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  const q = (e.target as HTMLInputElement).value;
+  searchTimer = setTimeout(() => void loadLibrary(q), 250);
+});
+$("manual").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const id = $<HTMLInputElement>("manual-id").value.trim();
+  if (/^\d{1,12}$/.test(id)) void play(id, undefined); else toast("Informe um ID numérico.");
+});
+async function enterLibrary() { show("library"); await loadLibrary($<HTMLInputElement>("search").value); }
+
+// ---------- configurações ----------
+const dlg = $<HTMLDialogElement>("settings");
+const form = $<HTMLFormElement>("settings-form");
+$("btn-settings").addEventListener("click", async () => {
+  const s = await api.settings.get();
+  for (const [k, v] of Object.entries(s)) { const el = form.elements.namedItem(k) as HTMLInputElement | null; if (el && typeof v !== "boolean") el.value = String(v); }
+  dlg.showModal();
+});
+form.addEventListener("submit", async (e) => {
+  const action = (e.submitter as HTMLButtonElement | null)?.value;
+  if (action !== "ok") return;
+  const d = new FormData(form);
+  const partial: Partial<StreamSettings> = {
+    resolution: String(d.get("resolution")), fps: Number(d.get("fps")), maxBitrateKbps: Number(d.get("maxBitrateKbps")),
+    codec: d.get("codec") as StreamSettings["codec"], keyboardLayout: String(d.get("keyboardLayout")),
+  };
+  await api.settings.set(partial);
+});
+
+// ---------- jogar ----------
+let playing = false;
+let backAction: (() => void) | undefined;   // definido durante launch/stream
+api.onBack(() => {
+  if ($("settings").hasAttribute("open")) { $<HTMLDialogElement>("settings").close(); return; }
+  if (backAction) backAction(); else api.exitApp();
+});
+$("btn-cancel-launch").addEventListener("click", () => void api.session.cancel());
+const offProgress = api.session.onProgress((p) => {
+  const t = progressText(p);
+  $("launch-title").textContent = t.title;
+  $("launch-detail").textContent = t.detail;
+});
+void offProgress;
+
+async function play(appId: string, title: string | undefined) {
+  if (playing) return;
+  playing = true;
+  show("launch");
+  backAction = () => void api.session.cancel();
+  $("launch-title").textContent = "Conectando…";
+  $("launch-detail").textContent = title ?? "";
+  try {
+    const prepared = await api.session.prepare(appId, title);
+    const settings = await api.settings.get();
+    await runStream(prepared, settings);
+  } catch (e) {
+    const m = cleanError(e);
+    if (!/cancel/i.test(m)) toast(m);
+  } finally {
+    await api.session.stop().catch(() => undefined);
+    playing = false;
+    api.setFullscreen(false);
+    backAction = undefined;
+    await enterLibrary();
+  }
+}
+
+function runStream(prepared: PreparedSession, settings: StreamSettings): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const video = $<HTMLVideoElement>("video");
+    const hint = $("hint");
+    const stats = $("stats");
+    let detach: (() => void) | undefined;
+    let statsTimer: ReturnType<typeof setInterval> | undefined;
+    let lastBytes = 0;
+    let lastAt = 0;
+    let controls: MobileControls | undefined;
+    let finished = false;
+
+    const stream = new StreamSession({
+      session: { sessionId: prepared.sessionId, iceServers: prepared.iceServers },
+      createPeerConnection: (cfg) => new RTCPeerConnection(cfg) as any,
+      settings,
+      signalingFactory: (ev) => new IpcSignaling(api, ev),
+    });
+
+    const finish = (err?: Error) => {
+      if (finished) return;
+      finished = true;
+      detach?.();
+      controls?.detach();
+      toggleMenu(false);
+      clearInterval(statsTimer);
+      $("confirm").hidden = true;
+      stats.hidden = true;
+      video.srcObject = null;
+      stream.close("done");
+      err ? reject(err) : resolve();
+    };
+
+    stream.on("track", (ev: any) => {
+      try { if (ev.receiver) { ev.receiver.jitterBufferTarget = 0; ev.receiver.playoutDelayHint = 0; } } catch { /* opcional */ }
+      const ms = (video.srcObject as MediaStream | null) ?? new MediaStream();
+      if (!ms.getTracks().includes(ev.track)) ms.addTrack(ev.track);
+      video.srcObject = ms;
+      void video.play().catch(() => undefined);
+    });
+    stream.on("input-ready", () => {
+      show("stream");
+      api.setFullscreen(true);
+      backAction = () => { toggleMenu(false); confirm.hidden = !confirm.hidden; };
+      hint.classList.remove("fade");
+      setTimeout(() => hint.classList.add("fade"), 6000);
+      video.focus();
+    });
+    stream.on("error", (e) => toast(`Erro no stream: ${e.message}`));
+    stream.on("closed", (reason) => {
+      if (reason !== "done") toast(reason === "bye" || reason === "peer-removed" ? "A sessão foi encerrada pelo servidor." : `Conexão encerrada (${reason}).`);
+      finish();
+    });
+
+    const confirm = $("confirm");
+    const menu = $("menu");
+    const toggleMenu = (on = menu.hidden) => { menu.hidden = !on; };
+    $("btn-exit-yes").onclick = () => finish();
+    $("btn-exit-no").onclick = () => { confirm.hidden = true; };
+    $("btn-menu").onclick = () => toggleMenu();
+    $("btn-menu-exit").onclick = () => { toggleMenu(false); confirm.hidden = false; };
+    const toggleStats = () => {
+      stats.hidden = !stats.hidden;
+      if (stats.hidden) { clearInterval(statsTimer); return; }
+      lastBytes = 0; lastAt = 0;
+      statsTimer = setInterval(async () => {
+        const s = await stream.videoStats();
+        if (!s) return;
+        const now = performance.now();
+        const kbps = lastAt ? Math.round(((s.bytes - lastBytes) * 8) / (now - lastAt)) : 0;
+        lastBytes = s.bytes; lastAt = now;
+        stats.textContent = `${s.width ?? "?"}x${s.height ?? "?"} @ ${Math.round(s.fps ?? 0)} fps\n${kbps} kbps · perdidos ${s.packetsLost}\njitter ${s.jitterMs?.toFixed(1) ?? "?"} ms`;
+      }, 1000);
+    };
+    // Teclado/mouse físicos (Bluetooth/USB) + toque, gamepad virtual e controles físicos.
+    detach = attachCapture(stream, video, { toggleStats, toggleFullscreen() { /* sempre imersivo no celular */ }, requestExit() { confirm.hidden = !confirm.hidden; } });
+    controls = attachMobileControls({ stream, surface: $("touch-surface"), padRoot: $("vpad-root"), kv: safeKV(), haptic: (ms) => api.vibrate(ms), onGuide: () => toggleMenu() });
+    const sync = () => {
+      const p = controls!.prefs;
+      $<HTMLInputElement>("opt-pad").checked = p.pad;
+      $<HTMLInputElement>("opt-trackpad").checked = p.trackpad;
+      $<HTMLInputElement>("opt-sens").value = String(p.sensitivity);
+      $<HTMLInputElement>("opt-opacity").value = String(p.padOpacity);
+    };
+    sync();
+    $<HTMLInputElement>("opt-pad").onchange = (e) => controls!.setPad((e.target as HTMLInputElement).checked);
+    $<HTMLInputElement>("opt-trackpad").onchange = (e) => controls!.setTrackpad((e.target as HTMLInputElement).checked);
+    $<HTMLInputElement>("opt-sens").oninput = (e) => controls!.setSensitivity(Number((e.target as HTMLInputElement).value));
+    $<HTMLInputElement>("opt-opacity").oninput = (e) => controls!.setPadOpacity(Number((e.target as HTMLInputElement).value));
+    $("opt-stats").onclick = () => { toggleStats(); toggleMenu(false); };
+
+    stream.start().catch((e) => { finished || (detach?.(), finish(e as Error)); });
+  });
+}
+
+// ---------- início ----------
+(async () => {
+  try {
+    const { signedIn } = await api.auth.status();
+    if (signedIn) await enterLibrary(); else show("login");
+  } catch (e) { show("login"); toast(cleanError(e)); }
+})();
