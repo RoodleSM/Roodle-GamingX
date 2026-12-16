@@ -99,7 +99,7 @@ const fakeNative = () => {
 const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "ok" : "FAIL"} - ${name}${extra ? " (" + extra + ")" : ""}`); };
 const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required", "--use-gl=swiftshader"] });
-const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, bypassCSP: true, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const shot = (n) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${n}` }) : undefined);
 const errors = [];
