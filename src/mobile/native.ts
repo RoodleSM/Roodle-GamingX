@@ -17,11 +17,17 @@ export interface GfnNativePlugin {
   secureRemove(o: { key: string }): Promise<void>;
   /** Abre página https da NVIDIA no navegador do sistema. */
   openExternal(o: { url: string }): Promise<void>;
+  /** Abre o login de uma loja (https de qualquer domínio) — só chamado com a URL devolvida pela NVIDIA. */
+  openLoginPage(o: { url: string }): Promise<void>;
+  /** Listener em 127.0.0.1 para o retorno do login da loja; devolve a porta usada. */
+  linkListen(o: { ports: number[] }): Promise<{ port: number }>;
+  linkStop(): Promise<void>;
   /** Tela cheia imersiva + tela sempre ligada durante o stream. */
   setImmersive(o: { on: boolean }): Promise<void>;
   /** Vibração curta (feedback dos botões virtuais). */
   vibrate(o: { ms: number }): Promise<void>;
   addListener(event: "wsMessage", cb: (e: { id: string; text: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "linkCallback", cb: (e: { platform?: string; error?: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "wsClose", cb: (e: { id: string; code: number }) => void): Promise<PluginListenerHandle>;
 }
 

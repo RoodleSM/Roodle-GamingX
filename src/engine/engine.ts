@@ -1,4 +1,4 @@
-import { DeviceAuth, FetchLike } from "./auth.js";
+import { DeviceAuth, FetchLike, serviceToken } from "./auth.js";
 import { ENDPOINTS } from "./constants.js";
 import { CloudMatchClient } from "./cloudmatch.js";
 import { AuthTokens, DEFAULT_SETTINGS, DeviceChallenge, EngineError, SessionInfo, StreamSettings } from "./types.js";
@@ -53,6 +53,9 @@ export class GfnEngine {
     if (fresh !== this.tokens) { this.tokens = fresh; await this.store.save(fresh); }
     return fresh;
   }
+
+  /** Token (id_token com prioridade) já renovado, para os serviços de biblioteca/contas. */
+  async serviceToken(): Promise<string> { return serviceToken(await this.currentTokens()); }
 
   get signedIn() { return !!this.tokens; }
 

@@ -26,7 +26,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONException;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Iterator;
@@ -59,7 +65,7 @@ import okio.ByteString;
  */
 @CapacitorPlugin(name = "GfnNative")
 public class GfnNativePlugin extends Plugin {
-    private static final String[] ALLOWED_SUFFIXES = {"nvidia.com", "nvidiagrid.net", "geforcenow.com"};
+    private static final String[] ALLOWED_SUFFIXES = {"nvidia.com", "nvidiagrid.net", "geforcenow.com", "geforce.com"};
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String KEY_ALIAS = "gfn_tokens_key";
     private static final String PREFS = "gfn_secure";
@@ -224,6 +230,7 @@ public class GfnNativePlugin extends Plugin {
     protected void handleOnDestroy() {
         for (WebSocket ws : sockets.values()) ws.cancel();
         sockets.clear();
+        stopLink();
     }
 
     // ---------------------------------------------------------------- cofre (Keystore, AES-GCM)
@@ -303,6 +310,91 @@ public class GfnNativePlugin extends Plugin {
             call.reject("no browser");
         }
     }
+
+    // ---------------------------------------------------------------- vínculo de contas (retorno do login da loja)
+
+    private ServerSocket linkServer;
+
+    /** Abre o login de uma loja (Epic, Ubisoft, GOG...). A URL vem do serviço de vínculo da NVIDIA; só exige https. */
+    @PluginMethod
+    public void openLoginPage(PluginCall call) {
+        String url = call.getString("url");
+        try {
+            Uri u = Uri.parse(url == null ? "" : url);
+            if (!"https".equals(u.getScheme()) || u.getHost() == null || u.getUserInfo() != null) { call.reject("blocked url"); return; }
+            Intent i = new Intent(Intent.ACTION_VIEW, u);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("no browser");
+        }
+    }
+
+    @PluginMethod
+    public synchronized void linkListen(PluginCall call) {
+        stopLink();
+        JSArray ports = call.getArray("ports");
+        if (ports == null) { call.reject("no ports"); return; }
+        for (int i = 0; i < ports.length(); i++) {
+            int port;
+            try { port = ports.getInt(i); } catch (JSONException e) { continue; }
+            if (port < 1024 || port > 65535) continue;
+            try {
+                final ServerSocket server = new ServerSocket(port, 4, InetAddress.getByName("127.0.0.1"));
+                server.setSoTimeout(1000);
+                linkServer = server;
+                final long deadline = System.currentTimeMillis() + 5 * 60_000L;
+                Thread t = new Thread(() -> serveLink(server, deadline), "gfn-link-callback");
+                t.setDaemon(true);
+                t.start();
+                JSObject out = new JSObject();
+                out.put("port", port);
+                call.resolve(out);
+                return;
+            } catch (IOException ignored) { /* porta ocupada: tenta a próxima */ }
+        }
+        call.reject("no free callback port");
+    }
+
+    private void serveLink(ServerSocket server, long deadline) {
+        while (!server.isClosed() && System.currentTimeMillis() < deadline) {
+            try (Socket c = server.accept()) {
+                c.setSoTimeout(2000);
+                BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.ISO_8859_1));
+                String line = r.readLine();
+                String[] parts = line == null ? new String[0] : line.split(" ");
+                OutputStream out = c.getOutputStream();
+                Uri u = Uri.parse("http://localhost" + (parts.length > 1 ? parts[1] : "/"));
+                String platform = u.getQueryParameter("platform");
+                String error = u.getQueryParameter("error");
+                if (platform == null && error == null && u.getQueryParameter("display_name") == null && u.getQueryParameter("expires_in") == null) {
+                    out.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                    continue;
+                }
+                String safe = platform != null && platform.matches("[A-Za-z0-9_]{1,32}") ? platform : "";
+                String loc = "https://static-als.nvidia.com/result?platform=" + safe + "&ui_locales=en_US" + (error != null ? "&error=accountlink_fail" : "");
+                out.write(("HTTP/1.1 302 Found\r\nLocation: " + loc + "\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                JSObject ev = new JSObject();
+                if (safe.length() > 0) ev.put("platform", safe);
+                if (error != null) ev.put("error", error.length() > 64 ? error.substring(0, 64) : error);
+                notifyListeners("linkCallback", ev);
+            } catch (java.net.SocketTimeoutException ignored) {
+                // sem conexão neste segundo: continua esperando
+            } catch (IOException e) {
+                if (server.isClosed()) return;
+            }
+        }
+        try { server.close(); } catch (IOException ignored) { }
+    }
+
+    private synchronized void stopLink() {
+        if (linkServer != null) { try { linkServer.close(); } catch (IOException ignored) { } linkServer = null; }
+    }
+
+    @PluginMethod
+    public void linkStop(PluginCall call) { stopLink(); call.resolve(); }
 
     @PluginMethod
     public void setImmersive(final PluginCall call) {

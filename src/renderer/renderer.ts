@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { StreamSession } from "../engine/stream.js";
-import type { Game, MobileApi, PreparedSession } from "../core/api.js";
+import type { AccountConnection, Game, MobileApi, PreparedSession } from "../core/api.js";
 import type { StreamSettings } from "../engine/types.js";
 import { attachCapture } from "./capture.js";
 import { attachMobileControls, type MobileControls } from "./mobileControls.js";
@@ -71,18 +71,39 @@ function tile(g: Game): HTMLElement {
   return b;
 }
 
+type LibMode = "catalog" | "mine";
+let libMode: LibMode = "catalog";
+let mineCache: Game[] | undefined;
+
 async function loadLibrary(query: string) {
   const seq = ++searchSeq;
   $("library-status").textContent = "Carregando…";
   try {
-    const games = await api.catalog.list(query);
+    let games: Game[];
+    if (libMode === "mine") {
+      mineCache ??= await api.library.list();
+      const q = query.trim().toLowerCase();
+      games = mineCache.filter((g) => !q || `${g.title} ${g.store}`.toLowerCase().includes(q));
+    } else games = await api.catalog.list(query);
     if (seq !== searchSeq) return;
     $("grid").replaceChildren(...games.map(tile));
-    $("library-status").textContent = games.length ? "" : "Nenhum jogo encontrado.";
+    $("library-status").textContent = games.length ? ""
+      : libMode === "mine" && !query.trim() ? "Nenhum jogo na sua biblioteca ainda. Vincule suas lojas em Configurações → Contas de jogos e sincronize."
+      : "Nenhum jogo encontrado.";
   } catch (e) {
-    if (seq === searchSeq) $("library-status").textContent = `Não foi possível carregar o catálogo: ${cleanError(e)}`;
+    if (seq === searchSeq) $("library-status").textContent = `Não foi possível carregar ${libMode === "mine" ? "a biblioteca" : "o catálogo"}: ${cleanError(e)}`;
   }
 }
+function setMode(m: LibMode) {
+  libMode = m;
+  for (const [id, mode] of [["tab-catalog", "catalog"], ["tab-mine", "mine"]] as const) {
+    $(id).classList.toggle("on", mode === m);
+    $(id).setAttribute("aria-selected", String(mode === m));
+  }
+  void loadLibrary($<HTMLInputElement>("search").value);
+}
+$("tab-catalog").addEventListener("click", () => setMode("catalog"));
+$("tab-mine").addEventListener("click", () => setMode("mine"));
 $<HTMLInputElement>("search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
   const q = (e.target as HTMLInputElement).value;
@@ -114,10 +135,66 @@ form.addEventListener("submit", async (e) => {
   await api.settings.set(partial);
 });
 
+// ---------- contas de jogos ----------
+const accDlg = $<HTMLDialogElement>("accounts");
+let accBusy = false;
+
+function accStatus(a: AccountConnection): string {
+  if (!a.isConnected) return a.supportsLinking ? "Não conectada" : "Vincule pelo site/app oficial do GeForce NOW";
+  if (a.status === "expired") return "Vínculo expirado — reconecte";
+  const who = a.displayName ? `Conectada como ${a.displayName}` : "Conectada";
+  const n = a.syncedGames ? ` · ${a.syncedGames} jogos sincronizados` : "";
+  const when = a.syncDate && !Number.isNaN(Date.parse(a.syncDate)) ? ` · ${new Date(a.syncDate).toLocaleDateString("pt-BR")}` : "";
+  return `${who}${n}${when}${a.status === "sync_error" ? " · erro na última sincronização" : ""}`;
+}
+
+async function accAction(label: string, run: () => Promise<unknown>) {
+  if (accBusy) return;
+  accBusy = true;
+  accDlg.querySelectorAll("button").forEach((b) => ((b as HTMLButtonElement).disabled = true));
+  $("acc-list").dataset.busy = label;
+  try { await run(); mineCache = undefined; toast(`${label}: pronto`); }
+  catch (e) { const m = cleanError(e); if (!/cancel/i.test(m)) toast(`${label}: ${m}`); }
+  finally { accBusy = false; delete $("acc-list").dataset.busy; await renderAccounts(); }
+}
+
+async function renderAccounts() {
+  const list = $("acc-list");
+  list.textContent = "Carregando…";
+  let accounts: AccountConnection[];
+  try { accounts = await api.accounts.list(); } catch (e) { list.textContent = `Não foi possível carregar as contas: ${cleanError(e)}`; accDlg.querySelectorAll("button").forEach((b) => ((b as HTMLButtonElement).disabled = false)); return; }
+  list.replaceChildren(...accounts.map((a) => {
+    const row = document.createElement("div"); row.className = "acc";
+    const info = document.createElement("div"); info.className = "acc-info";
+    const name = document.createElement("div"); name.className = "acc-name"; name.textContent = a.label;
+    const st = document.createElement("div"); st.className = `acc-st ${a.status}`; st.textContent = accStatus(a);
+    info.append(name, st);
+    const btns = document.createElement("div"); btns.className = "acc-btns";
+    const add = (text: string, fn: () => void) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.addEventListener("click", fn); btns.append(b); };
+    if ((!a.isConnected || a.status === "expired") && a.supportsLinking) add(a.status === "expired" ? "Reconectar" : "Conectar", () => {
+      toast("Abrindo o login da loja no navegador…");
+      void accAction(`Conectar ${a.label}`, () => api.accounts.link(a.provider));
+    });
+    if (a.isConnected && a.supportsSync) add("Sincronizar", () => void accAction(`Sincronizar ${a.label}`, async () => {
+      const r = await api.accounts.sync(a.provider);
+      if (r.phase === "failed") throw new Error("a loja reportou falha na sincronização");
+      if (r.phase === "timed_out") toast("Ainda sincronizando; veja de novo em instantes.");
+    }));
+    if (a.isConnected && a.supportsLinking) add("Desconectar", () => void accAction(`Desconectar ${a.label}`, () => api.accounts.unlink(a.provider)));
+    row.append(info, btns);
+    return row;
+  }));
+  accDlg.querySelectorAll("button").forEach((b) => ((b as HTMLButtonElement).disabled = false));
+}
+$("btn-accounts").addEventListener("click", () => { dlg.close(); accDlg.showModal(); void renderAccounts(); });
+$("acc-refresh").addEventListener("click", () => void renderAccounts());
+$("acc-close").addEventListener("click", () => { void api.accounts.cancelLink(); accDlg.close(); if (libMode === "mine") void loadLibrary($<HTMLInputElement>("search").value); });
+
 // ---------- jogar ----------
 let playing = false;
 let backAction: (() => void) | undefined;   // definido durante launch/stream
 api.onBack(() => {
+  if (accDlg.hasAttribute("open")) { $("acc-close").click(); return; }
   if ($("settings").hasAttribute("open")) { $<HTMLDialogElement>("settings").close(); return; }
   if (backAction) backAction(); else api.exitApp();
 });

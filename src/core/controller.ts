@@ -5,6 +5,7 @@ import { EngineError } from "../engine/types.js";
 import type { DeviceChallenge, SessionInfo, StreamSettings } from "../engine/types.js";
 import type { Challenge, Game, PreparedSession, Progress, SignalingIncoming } from "./api.js";
 import type { Catalog } from "./catalog.js";
+import type { GfnLibrary, AccountConnection, SyncPhase } from "../engine/library.js";
 import type { SettingsStore } from "./settings.js";
 
 export interface SignalingLike {
@@ -28,7 +29,15 @@ export interface PendingLoginStore {
   clear(): Promise<void>;
 }
 
+/** Recebimento local do retorno do login da loja (listener em localhost, no app nativo) e abertura do login no navegador. */
+export interface LinkHost {
+  listen(): Promise<{ port: number; onCallback(cb: (r: { platform?: string; error?: string }) => void): () => void; stop(): Promise<void> }>;
+  openLoginPage(url: string): Promise<void>;
+}
+
 export interface ControllerDeps {
+  library?: GfnLibrary;
+  link?: LinkHost;
   pending?: PendingLoginStore;
   engine: GfnEngine;
   catalog: Catalog;
@@ -123,6 +132,47 @@ export class AppController {
   }
 
   catalog(query: string): Promise<Game[]> { return this.d.catalog.list(typeof query === "string" ? query.slice(0, 100) : ""); }
+
+  private lib(): GfnLibrary {
+    if (!this.d.library) throw new EngineError("unsupported", "Biblioteca indisponível");
+    return this.d.library;
+  }
+  private checkProvider(p: unknown): string {
+    if (typeof p !== "string" || !/^[A-Za-z0-9_ -]{2,32}$/.test(p)) throw new EngineError("invalid", "Loja inválida");
+    return p;
+  }
+
+  async library(): Promise<Game[]> {
+    return (await this.lib().library()).map((g) => ({ id: g.id, title: g.title, store: g.stores.length > 1 ? `${g.store} +${g.stores.length - 1}` : g.store, imageUrl: g.imageUrl }));
+  }
+  accounts(): Promise<AccountConnection[]> { return this.lib().accounts(); }
+
+  private linkAbort?: AbortController;
+  async linkAccount(provider: string): Promise<AccountConnection> {
+    const p = this.checkProvider(provider);
+    const host = this.d.link;
+    if (!host) throw new EngineError("unsupported", "Vincular contas não é suportado aqui");
+    this.linkAbort?.abort();
+    const abort = (this.linkAbort = new AbortController());
+    const l = await host.listen();
+    let failure: string | undefined;
+    const off = l.onCallback((r) => { if (r.error) { failure = r.error; abort.abort(); } });
+    try {
+      const url = await this.lib().linkUrl(p, `http://localhost:${l.port}/`);
+      await host.openLoginPage(url);
+      return await this.lib().waitConnected(p, { signal: abort.signal });
+    } catch (e) {
+      if (failure) throw new EngineError("link_failed", `A loja recusou o vínculo (${String(failure).slice(0, 60)})`);
+      throw e;
+    } finally {
+      off();
+      await l.stop().catch(() => undefined);
+      if (this.linkAbort === abort) this.linkAbort = undefined;
+    }
+  }
+  cancelLink() { this.linkAbort?.abort(); }
+  syncAccount(provider: string): Promise<{ phase: SyncPhase; account?: AccountConnection }> { return this.lib().sync(this.checkProvider(provider)); }
+  unlinkAccount(provider: string) { return this.lib().unlink(this.checkProvider(provider)); }
 
   settings() { return this.d.settings.get(); }
   setSettings(partial: Partial<StreamSettings>) { return this.d.settings.set(partial as Record<string, unknown>); }

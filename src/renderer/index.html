@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.cloudflare.steamstatic.com; media-src 'self' blob:; connect-src 'self' https://localhost http://localhost; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://localhost http://localhost; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#0b0d10" />
   <title>GFN Mobile</title>
@@ -31,6 +31,10 @@
       <button id="btn-settings">Configurações</button>
       <button id="btn-logout">Sair</button>
     </header>
+    <div class="tabs" role="tablist">
+      <button id="tab-catalog" class="tab on" role="tab" aria-selected="true">Catálogo</button>
+      <button id="tab-mine" class="tab" role="tab" aria-selected="false">Minha biblioteca</button>
+    </div>
     <p id="library-status" class="muted"></p>
     <div id="grid" class="grid"></div>
   </section>
@@ -73,7 +77,17 @@
       <label>Codec <select name="codec"><option>H264</option><option>H265</option></select></label>
       <label>Layout do teclado <select name="keyboardLayout"><option>en-US</option><option>pt-BR</option><option>pt-PT</option><option>es-ES</option><option>de-DE</option><option>fr-FR</option><option>it-IT</option><option>en-GB</option></select></label>
       <div class="row"><button value="ok" class="primary">Salvar</button><button value="cancel" formnovalidate>Fechar</button></div>
+      <button type="button" id="btn-accounts">Contas de jogos (Steam, Epic, Ubisoft…)</button>
     </form>
+  </dialog>
+
+  <dialog id="accounts">
+    <div class="card acc-card">
+      <h3>Contas de jogos</h3>
+      <p class="muted small">Vincule suas lojas para jogar os jogos que você já tem. A NVIDIA faz a sincronização; depois eles aparecem em <b>Minha biblioteca</b>.</p>
+      <div id="acc-list" class="acc-list"></div>
+      <div class="row"><button id="acc-refresh" type="button">Atualizar</button><button id="acc-close" type="button">Fechar</button></div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>

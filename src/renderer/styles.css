@@ -83,3 +83,14 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .vk { flex:1; min-width:0; height:clamp(28px, 9.5vh, 38px); display:flex; align-items:center; justify-content:center; background:#202830; border:1px solid #4b5866; border-radius:6px; color:#e8edf2; font:600 clamp(11px, 3.4vh, 16px) system-ui; user-select:none; }
 .vk.on, .vk[data-state="once"] { background:var(--accent); color:#0b1200; border-color:var(--accent); }
 .vk[data-state="lock"] { background:#e8edf2; color:#0b1200; border-color:#fff; box-shadow:inset 0 -3px 0 var(--accent); }
+
+/* ---- abas e contas ---- */
+.tabs { display:flex; gap:8px; margin:4px 0 8px; }
+.tab { border-radius:20px; opacity:.7; } .tab.on { opacity:1; background:var(--accent); color:#0b1200; border-color:var(--accent); }
+.small { font-size:13px; margin:0; text-align:left; }
+.acc-card { width:min(560px, 94vw); max-height:92vh; overflow:auto; align-items:stretch; }
+.acc-list { display:flex; flex-direction:column; gap:8px; }
+.acc { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.acc-info { flex:1; min-width:180px; } .acc-name { font-weight:700; } .acc-st { font-size:13px; opacity:.8; }
+.acc-st.connected { color:var(--accent); } .acc-st.expired, .acc-st.sync_error { color:#ffb454; }
+.acc-btns { display:flex; gap:6px; flex-wrap:wrap; }

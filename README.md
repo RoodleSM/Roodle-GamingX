@@ -10,6 +10,7 @@ Baseado no protocolo estudado no [OpenNOW](https://github.com/OpenCloudGaming/Op
 
 - Login por código/QR (device flow da NVIDIA), tokens guardados no **Android Keystore** (AES-GCM) — nunca em texto puro.
 - Catálogo público de jogos + busca; iniciar por ID de app.
+- **Minha biblioteca + Contas de jogos** (Configurações → *Contas de jogos*): vincule Epic, Ubisoft, GOG, Xbox, Battle.net etc. (login da loja abre no navegador; um listener local temporário em localhost recebe o retorno), sincronize ou desconecte. Steam só sincroniza (o vínculo é feito pelo app oficial da NVIDIA). Os jogos aparecem na aba *Minha biblioteca* e iniciam pela variante que você possui.
 - Stream WebRTC (H.264/H.265), entrada pelos canais de dados do GFN (teclado, mouse, gamepad).
 - **Controles**
   - **Controle físico** Bluetooth/USB (Gamepad API, mapeamento *standard*, até 4). Botão Guide abre o menu.
@@ -57,6 +58,7 @@ Para testar no celular conectado por USB: `npx cap run android`.
 
 ## Limites conhecidos
 
+- Biblioteca/contas usam os serviços GraphQL (games.geforce.com) e ALS (als.geforcenow.com) como o OpenNOW; também não testados ao vivo. Se a tela de contas mostrar erro, o texto dele indica onde falhou.
 - Não testado contra o serviço real; se algo falhar no login/sessão, os suspeitos são os cabeçalhos do CloudMatch e o endereço de sinalização.
 - O teclado virtual é próprio do app (posição das teclas, layout US); acentos dependem do layout escolhido em Configurações. Rumble do controle físico não é repassado.
 - Requer Android 7.0+ (API 24) e um WebView recente (Chrome/WebView ≥ 100) com WebRTC e H.264.

@@ -1,5 +1,6 @@
 import { GfnEngine } from "../engine/engine.js";
-import { AppController, isAllowedExternal } from "../core/controller.js";
+import { CALLBACK_PORTS, GfnLibrary } from "../engine/library.js";
+import { AppController, isAllowedExternal, type LinkHost } from "../core/controller.js";
 import { Catalog } from "../core/catalog.js";
 import { SettingsStore, loadDeviceId, type KV } from "../core/settings.js";
 import type { Challenge, MobileApi, Progress, SignalingIncoming } from "../core/api.js";
@@ -26,8 +27,25 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
   const challenge = new Bus<Challenge>(), progress = new Bus<Progress>(), sig = new Bus<SignalingIncoming>(), sigErr = new Bus<string>(), back = new Bus<void>();
   const fetchFn = nativeFetch(native);
   const engine = new GfnEngine({ deviceId: loadDeviceId(kv), tokenStore: new SecureTokenStore(native), fetch: fetchFn });
+  const link: LinkHost = {
+    async listen() {
+      const subs = new Set<(r: { platform?: string; error?: string }) => void>();
+      const handle = await native.addListener("linkCallback", (r) => subs.forEach((cb) => cb(r)));
+      try {
+        const { port } = await native.linkListen({ ports: CALLBACK_PORTS });
+        return {
+          port,
+          onCallback: (cb) => { subs.add(cb); return () => { subs.delete(cb); }; },
+          stop: async () => { await handle.remove().catch(() => undefined); await native.linkStop().catch(() => undefined); },
+        };
+      } catch (e) { await handle.remove().catch(() => undefined); throw e; }
+    },
+    openLoginPage: (url) => native.openLoginPage({ url }),
+  };
   const c = new AppController({
     engine,
+    library: new GfnLibrary({ token: () => engine.serviceToken(), fetch: fetchFn }),
+    link,
     pending: new SecurePendingLogin(native),
     catalog: new Catalog(fetchFn),
     settings: new SettingsStore(kv),
@@ -46,6 +64,14 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
     },
     openExternal: async (url) => { if (isAllowedExternal(url)) await native.openExternal({ url }); },
     catalog: { list: (q) => c.catalog(q) },
+    library: { list: () => c.library() },
+    accounts: {
+      list: () => c.accounts(),
+      link: (p) => c.linkAccount(p),
+      cancelLink: async () => c.cancelLink(),
+      sync: (p) => c.syncAccount(p),
+      unlink: (p) => c.unlinkAccount(p),
+    },
     session: {
       prepare: (id, title) => c.prepare(id, title),
       cancel: async () => c.cancelPrepare(),

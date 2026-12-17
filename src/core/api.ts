@@ -1,4 +1,6 @@
 import type { StreamSettings } from "../engine/types.js";
+import type { AccountConnection, SyncPhase } from "../engine/library.js";
+export type { AccountConnection, SyncPhase };
 
 export interface Game { id: string; title: string; store: string; imageUrl?: string }
 export interface Challenge { userCode: string; verificationUri: string; verificationUriComplete: string; expiresAt: number }
@@ -24,6 +26,16 @@ export interface GfnApi {
   };
   openExternal(url: string): Promise<void>;
   catalog: { list(query: string): Promise<Game[]> };
+  /** Jogos que a conta possui nas lojas vinculadas (Steam, Epic, Ubisoft...). */
+  library: { list(): Promise<Game[]> };
+  accounts: {
+    list(): Promise<AccountConnection[]>;
+    /** Abre o login da loja no navegador e espera a NVIDIA confirmar o vínculo. */
+    link(provider: string): Promise<AccountConnection>;
+    cancelLink(): Promise<void>;
+    sync(provider: string): Promise<{ phase: SyncPhase; account?: AccountConnection }>;
+    unlink(provider: string): Promise<AccountConnection | undefined>;
+  };
   session: {
     prepare(appId: string, title: string | undefined): Promise<PreparedSession>;
     cancel(): Promise<void>;

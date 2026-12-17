@@ -23,7 +23,8 @@ const fakeNative = () => {
   const log = (window.__log = []);
   const raw = () => { try { return JSON.parse(sessionStorage.getItem("__vault") || "[]"); } catch { return []; } };
   const vault = (window.__vault = { get: (k) => new Map(raw()).get(k), set: (k, v) => { const m = new Map(raw()); m.set(k, v); sessionStorage.setItem("__vault", JSON.stringify([...m])); }, delete: (k) => { const m = new Map(raw()); m.delete(k); sessionStorage.setItem("__vault", JSON.stringify([...m])); }, entries: () => raw().filter(([k]) => k === "tokens") });
-  const listeners = { wsMessage: [], wsClose: [] };
+  const listeners = { wsMessage: [], wsClose: [], linkCallback: [] };
+  const acct = (window.__acct = { epic: false, steamDate: "2026-12-01", syncs: 0, unlinked: 0 });
   const server = (window.__server = { pc: null, received: [], wsId: null, open: null });
   let tokenPolls = 0, sessionPolls = 0;
   const games = [{ id: 620, title: "Portal 2", status: "AVAILABLE", store: "Steam" }, { id: 730, title: "Counter-Strike 2", status: "AVAILABLE", store: "Steam" }];
@@ -63,6 +64,22 @@ const fakeNative = () => {
       if (u.host === "login.nvidia.com" && u.pathname === "/token")
         return ++tokenPolls < 2 ? json(400, { error: "authorization_pending" }) : json(200, { access_token: "ACC-SECRET", id_token: "ID-SECRET", refresh_token: "REF-SECRET", expires_in: 86400 });
       if (u.host === "static.nvidiagrid.net") return json(200, games);
+      if (u.pathname === "/v2/serverInfo") return json(200, { requestStatus: { statusCode: 1, serverId: "NP-AMS-08" } });
+      if (u.host === "games.geforce.com" && u.pathname === "/graphql") {
+        const q = JSON.parse(req.body).query;
+        if (q.includes("appStoreDefinitions")) return json(200, { data: { appStoreDefinitions: [
+          { store: "STEAM", label: "Steam", sortOrder: 108, features: [{ __typename: "AccountGamesSyncing", supported: true }] },
+          { store: "EPIC", label: "Epic Games", sortOrder: 104, features: [{ __typename: "AccountLinkingSso", supported: true }] }] } });
+        if (q.includes("userAccount")) return json(200, { data: { userAccount: { subscriptions: [], storesData: [
+          { store: "STEAM", accountLinkingData: { userDisplayName: "viena", expiresIn: "-1", accountSyncingData: { totalNumberOfSyncedGfnGames: 2, syncState: "SYNC_SUCCESS", syncDate: acct.steamDate } } },
+          ...(acct.epic ? [{ store: "EPIC", accountLinkingData: { userDisplayName: "epicuser", expiresIn: "-1" } }] : [])] } } });
+        return json(200, { data: { apps: { items: [{ title: "Hades", variants: [{ id: "900", appStore: "STEAM", gfn: { library: { status: "MANUAL", selected: true } } }, { id: "901", appStore: "EPIC", gfn: { library: { status: "MANUAL" } } }] }], pageInfo: { hasNextPage: false } } } });
+      }
+      if (u.host === "als.geforcenow.com") {
+        if (u.pathname.endsWith("/login_url")) return json(200, { login_url: "https://epic.example/login" });
+        if (req.method === "POST" && u.pathname.endsWith("/sync/STEAM")) { acct.syncs++; acct.steamDate = "2026-12-17"; return { status: 202, headers: {}, body: "" }; }
+        if (req.method === "DELETE") { acct.unlinked++; acct.epic = false; return { status: 204, headers: {}, body: "" }; }
+      }
       if (u.pathname === "/v2/session" && req.method === "POST") return json(200, { requestStatus: { statusCode: 1 }, session: { sessionId: "sess-1", status: 1, seatSetupInfo: { queuePosition: 3, seatSetupStep: 1 } } });
       if (u.pathname === "/v2/session/sess-1" && req.method === "GET") {
         const ready = ++sessionPolls >= 2;
@@ -90,6 +107,9 @@ const fakeNative = () => {
     async secureGet({ key }) { return { value: vault.get(key) ?? null }; },
     async secureSet({ key, value }) { vault.set(key, value); log.push("secureSet"); },
     async secureRemove({ key }) { vault.delete(key); },
+    async linkListen({ ports }) { log.push("linkListen"); return { port: ports[0] }; },
+    async linkStop() { log.push("linkStop"); },
+    async openLoginPage({ url }) { log.push("loginPage " + url); setTimeout(() => { acct.epic = true; }, 50); },
     async openExternal({ url }) { log.push("open " + url); },
     async setImmersive({ on }) { log.push("immersive " + on); },
     async vibrate() { log.push("vibrate"); },
@@ -136,6 +156,33 @@ await page.fill("#search", "portal");
 await page.waitForFunction(() => document.querySelectorAll(".game").length === 1);
 check("busca filtra", (await page.textContent(".game .t")) === "Portal 2");
 await shot("1-library.png");
+
+// ---- minha biblioteca + contas de jogos
+await page.fill("#search", "");
+await page.tap("#tab-mine");
+await page.waitForFunction(() => document.querySelector(".game .t")?.textContent === "Hades", null, { timeout: 8000 }).then(() => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", true), () => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", false));
+check("loja mostra +1 (várias lojas)", /\+1/.test(await page.textContent(".game")));
+await shot("1b-mine.png");
+await page.tap("#tab-catalog");
+await page.waitForFunction(() => document.querySelectorAll(".game").length === 2);
+await page.tap("#btn-settings");
+await page.tap("#btn-accounts");
+await page.waitForFunction(() => document.querySelectorAll("#acc-list .acc").length === 2, null, { timeout: 8000 });
+const accTxt = () => page.textContent("#acc-list");
+check("contas: Steam conectada (viena) e Epic desconectada", /viena/.test(await accTxt()) && !!(await page.locator("#acc-list .acc", { hasText: "Epic" }).locator("button", { hasText: "Conectar" }).count()));
+await shot("1c-accounts.png");
+await page.locator("#acc-list .acc", { hasText: "Epic" }).locator("button", { hasText: "Conectar" }).tap();
+await page.waitForFunction(() => /epicuser/.test(document.getElementById("acc-list").textContent), null, { timeout: 15000 }).then(() => check("conectar Epic: abre login da loja, espera confirmação e mostra a conta", true), () => check("conectar Epic: abre login da loja, espera confirmação e mostra a conta", false));
+let al = await page.evaluate(() => window.__log);
+check("login da loja aberto via navegador e listener local encerrado", al.includes("loginPage https://epic.example/login") && al.includes("linkListen") && al.includes("linkStop"));
+await page.locator("#acc-list .acc", { hasText: "Steam" }).locator("button", { hasText: "Sincronizar" }).tap();
+await page.waitForFunction(() => window.__acct.syncs === 1, null, { timeout: 8000 }).then(() => check("sincronizar Steam chama o ALS", true), () => check("sincronizar Steam chama o ALS", false));
+await page.waitForFunction(() => !document.getElementById("acc-list").dataset.busy, null, { timeout: 15000 });
+await page.locator("#acc-list .acc", { hasText: "Epic" }).locator("button", { hasText: "Desconectar" }).tap();
+await page.waitForFunction(() => window.__acct.unlinked === 1, null, { timeout: 8000 }).then(() => check("desconectar Epic chama o ALS", true), () => check("desconectar Epic chama o ALS", false));
+await page.waitForFunction(() => !document.getElementById("acc-list").dataset.busy, null, { timeout: 8000 });
+await page.tap("#acc-close");
+await page.waitForFunction(() => !document.getElementById("accounts").hasAttribute("open"));
 
 // ---- jogar
 await page.tap(".game");
