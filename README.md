@@ -19,7 +19,7 @@ Baseado no protocolo estudado no [OpenNOW](https://github.com/OpenCloudGaming/Op
   - **Teclado virtual** (botão ⌨ no topo): QWERTY completo + camada F1–F12/Ins/Del/Home/End/PgUp/PgDn/numpad. Segura e multitoque funcionam; Shift/Ctrl/Alt/Win: 1 toque = próxima tecla, 2 toques = travado, 3º solta.
   - Teclado/mouse físicos (OTG/Bluetooth) também funcionam.
 - Tela cheia imersiva, tela sempre ligada durante o jogo, botão Voltar (cancela/abre o menu de saída).
-- Ao sair (ou fechar o app) a sessão na nuvem é encerrada para não deixar uma máquina alocada.
+- Sair pelo menu encerra a sessão na nuvem. Se a conexão cair ou o app for para segundo plano/fechar, a sessão **continua aberta**: ao voltar aparece "Retomar/Encerrar" na biblioteca, e tocar no mesmo jogo retoma de onde parou; tocar em outro jogo encerra a sessão antiga e abre a nova (sem o erro "existing session blocks a new one"). A NVIDIA encerra sozinha sessões esquecidas após um tempo.
 
 ## Como funciona
 

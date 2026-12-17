@@ -78,10 +78,36 @@ export class GfnEngine {
 
   async logout() { this.tokens = undefined; await this.store.clear(); }
 
-  /** Cria a sessão e espera a rig ficar pronta (sem abrir o stream). */
-  async prepare(appId: string, o: { title?: string; settings?: Partial<StreamSettings>; signal?: AbortSignal; onProgress?: (s: SessionInfo) => void } = {}): Promise<SessionInfo> {
+  /**
+   * Abre a sessão do jogo. Se já existe uma sessão aberta (ex.: o app foi para segundo plano):
+   * é o mesmo jogo → retoma; é outro → encerra e cria a nova. Nunca falha com "sessão existente".
+   */
+  async prepare(appId: string, o: { title?: string; settings?: Partial<StreamSettings>; signal?: AbortSignal; onProgress?: (s: SessionInfo) => void; sleep?: (ms: number) => Promise<void> } = {}): Promise<SessionInfo> {
     const settings = { ...this.settings, ...o.settings };
-    const created = await this.cm.create(appId, { title: o.title, settings });
+    const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const existing = await this.cm.listActive().catch(() => [] as SessionInfo[]);
+    const same = existing.find((s) => s.appId === appId && s.phase !== "failed");
+    if (same) {
+      try {
+        const cur = await this.cm.resume(same, settings);
+        return await this.cm.waitUntilReady(cur, { signal: o.signal, onProgress: o.onProgress });
+      } catch (e) {
+        if ((e as EngineError).code === "cancelled") throw e;
+        await this.cm.stop(same).catch(() => undefined);   // não deu para retomar: recomeça do zero
+        await sleep(2000);
+      }
+    }
+    for (const s of existing) if (s !== same) { await this.cm.stop(s).catch(() => undefined); await sleep(2000); }
+    let created: SessionInfo;
+    try {
+      created = await this.cm.create(appId, { title: o.title, settings });
+    } catch (e) {
+      if ((e as EngineError).code !== "session_conflict") throw e;
+      // Há uma sessão que a listagem não mostrou: encerra todas as visíveis e tenta de novo uma vez.
+      for (const s of await this.cm.listActive().catch(() => [] as SessionInfo[])) await this.cm.stop(s).catch(() => undefined);
+      await sleep(3000);
+      created = await this.cm.create(appId, { title: o.title, settings });
+    }
     try {
       return await this.cm.waitUntilReady(created, { signal: o.signal, onProgress: o.onProgress });
     } catch (e) {
@@ -89,6 +115,14 @@ export class GfnEngine {
       await this.cm.stop(created).catch(() => undefined);
       throw e;
     }
+  }
+
+  /** Sessão aberta na nuvem (se houver), para oferecer "Retomar". */
+  async remoteSession(): Promise<SessionInfo | undefined> {
+    return (await this.cm.listActive()).find((s) => s.phase !== "failed");
+  }
+  async endRemoteSessions(): Promise<void> {
+    for (const s of await this.cm.listActive()) await this.cm.stop(s);
   }
 
   get cloudmatch() { return this.cm; }

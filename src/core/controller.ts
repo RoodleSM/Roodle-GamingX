@@ -197,6 +197,24 @@ export class AppController {
     }
   }
 
+  /** Sessão que ficou aberta na nuvem (app em segundo plano/fechado). */
+  async remoteSession(): Promise<{ appId: string; phase: string } | null> {
+    if (this.active) return null;
+    const s = await this.d.engine.remoteSession().catch(() => undefined);
+    return s ? { appId: s.appId, phase: s.phase } : null;
+  }
+  async endRemoteSession(): Promise<void> {
+    if (this.busy || this.active) throw new EngineError("session_busy", "Uma sessão está em uso");
+    await this.d.engine.endRemoteSessions();
+  }
+
+  /** Esquece a sessão local e fecha o signaling, mas deixa a rig aberta na nuvem. */
+  release() {
+    const a = this.active;
+    this.active = undefined;
+    a?.signaling?.close();
+  }
+
   cancelPrepare() { this.prepareAbort?.abort(); }
 
   /** O URL e o ID de sessão vêm do estado do main, nunca do renderer. */

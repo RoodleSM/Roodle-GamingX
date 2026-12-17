@@ -93,6 +93,17 @@ export function buildCreateBody(appId: string, settings: StreamSettings, deviceI
   };
 }
 
+/** Corpo do PUT que retoma uma sessão já existente (não renegocia codec/resolução; igual ao build_resume_body do OpenNOW). */
+export function buildResumeBody(appId: string, settings: StreamSettings, deviceId: string) {
+  const src: any = buildCreateBody(appId, settings, deviceId).sessionRequestData;
+  const keep = ["appId", "audioMode", "remoteControllersBitmap", "availableSupportedControllers", "preferredController", "networkTestSessionId", "clientVersion", "deviceHashId", "internalTitle", "clientPlatformName", "surroundAudioInfo", "clientTimezoneOffset", "clientIdentification", "parentSessionId", "streamerVersion", "secureRTSPSupported", "sdkVersion", "enhancedStreamMode", "appLaunchMode", "enablePersistingInGameSettings"];
+  const req: Record<string, unknown> = {};
+  for (const k of keep) req[k] = src[k];
+  req.sdrHdrMode = 0;
+  req.metaData = src.metaData.filter((m: any) => m.key !== "clientPhysicalResolution");
+  return { action: 2, data: "RESUME", sessionRequestData: req, metaData: null, adUpdates: null };
+}
+
 /** Headers do CloudMatch para NVIDIA + WebRTC (cloudmatch_headers + apply_session_client_identity). */
 export function cloudmatchHeaders(token: string, deviceId: string): Record<string, string> {
   return {
@@ -228,7 +239,10 @@ function checkResponse(context: string, status: number, payload: any, ok: boolea
     }
     throw new EngineError("cloudmatch_http_error", `${context} (HTTP ${status}${payload?.requestStatus?.statusDescription ? `: ${payload.requestStatus.statusDescription}` : ""})`);
   }
-  if (code !== 1) throw new EngineError("session_error", payload?.requestStatus?.statusDescription ?? "CloudMatch rejected the request");
+  if (code === 11 || String(payload?.requestStatus?.statusDescription ?? "").includes("SESSION_LIMIT")) {
+    throw new EngineError("session_conflict", "An existing session blocks a new one");
+  }
+  if (code !== 1 && code !== 34) throw new EngineError("session_error", payload?.requestStatus?.statusDescription ?? "CloudMatch rejected the request");
   return payload;
 }
 
@@ -296,6 +310,36 @@ export class CloudMatchClient {
       const next = await this.poll(current);
       current = next;
     }
+  }
+
+  /** GET /v2/session — sessões já abertas desta conta (inclui a que ficou em segundo plano). */
+  async listActive(): Promise<SessionInfo[]> {
+    const r = await this.call("Active-session discovery failed", "GET", new URL("v2/session", this.base).toString());
+    const payload = checkResponse(r.context, r.status, r.payload, r.ok);
+    const out: SessionInfo[] = [];
+    for (const s of Array.isArray(payload?.sessions) ? payload.sessions : []) {
+      try {
+        const info = parseSession({ session: s }, this.base, "0");
+        if (info.phase !== "finished") out.push(info);
+      } catch { /* entrada inválida */ }
+    }
+    return out;
+  }
+
+  /** Retoma uma sessão existente (PUT RESUME quando pausada/em andamento) e devolve o estado atual. */
+  async resume(info: SessionInfo, settings: Partial<StreamSettings> = {}): Promise<SessionInfo> {
+    const cur = await this.poll(info);
+    if (cur.status >= 2 && cur.status <= 5) {
+      const s = { ...this.settings, ...settings };
+      const url = new URL(`v2/session/${encodeURIComponent(cur.sessionId)}`, cur.controlBase);
+      url.searchParams.set("keyboardLayout", s.keyboardLayout);
+      url.searchParams.set("languageCode", s.gameLanguage);
+      const r = await this.call("Session claim failed", "PUT", url.toString(), buildResumeBody(cur.appId, s, this.opts.deviceId));
+      checkResponse(r.context, r.status, r.payload, r.ok);
+    } else if (cur.status !== 1 && cur.status !== 6) {
+      throw new EngineError("session_not_resumable", "Esta sessão não pode mais ser retomada");
+    }
+    return cur;
   }
 
   /** DELETE /v2/session/{id}. Idempotente: 404 conta como encerrada. */

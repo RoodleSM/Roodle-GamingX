@@ -40,6 +40,11 @@ export interface GfnApi {
     prepare(appId: string, title: string | undefined): Promise<PreparedSession>;
     cancel(): Promise<void>;
     stop(): Promise<void>;
+    /** Sessão que ficou aberta na nuvem, se houver. */
+    remote(): Promise<{ appId: string; phase: string } | null>;
+    endRemote(): Promise<void>;
+    /** Solta o controle local sem apagar a sessão na nuvem (queda de conexão/segundo plano). */
+    release(): Promise<void>;
     onProgress(cb: (p: Progress) => void): () => void;
   };
   signaling: {

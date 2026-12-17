@@ -76,6 +76,9 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
       prepare: (id, title) => c.prepare(id, title),
       cancel: async () => c.cancelPrepare(),
       stop: () => c.stop(),
+      remote: () => c.remoteSession(),
+      endRemote: () => c.endRemoteSession(),
+      release: async () => c.release(),
       onProgress: (cb) => progress.on(cb),
     },
     signaling: {

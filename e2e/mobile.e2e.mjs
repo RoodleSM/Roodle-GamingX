@@ -233,6 +233,7 @@ await page.waitForTimeout(500);
 const r3 = (await received()).filter((p) => p[9] === 0x21 && p[12] === 12).map(btn);
 check("botão R3 na tela envia 0x80 e depois solta", r3.includes(0x80) && r3.at(-1) === 0, r3.join(","));
 
+
 // ---- toque como mouse (trackpad)
 await clear();
 const C = [422, 200];

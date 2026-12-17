@@ -114,7 +114,22 @@ $("manual").addEventListener("submit", (e) => {
   const id = $<HTMLInputElement>("manual-id").value.trim();
   if (/^\d{1,12}$/.test(id)) void play(id, undefined); else toast("Informe um ID numérico.");
 });
-async function enterLibrary() { show("library"); await loadLibrary($<HTMLInputElement>("search").value); }
+let remoteApp: string | undefined;
+async function refreshRemote() {
+  const banner = $("resume-banner");
+  try {
+    const r = playing ? null : await api.session.remote();
+    remoteApp = r?.appId;
+    banner.hidden = !r;
+    if (r) $("resume-text").textContent = `Há um jogo aberto na nuvem (app ${r.appId}). Retome de onde parou ou encerre para liberar.`;
+  } catch { banner.hidden = true; }
+}
+$("resume-go").addEventListener("click", () => { if (remoteApp) void play(remoteApp, undefined); });
+$("resume-end").addEventListener("click", async () => {
+  $("resume-banner").hidden = true;
+  try { await api.session.endRemote(); toast("Sessão encerrada."); } catch (e) { toast(cleanError(e)); await refreshRemote(); }
+});
+async function enterLibrary() { show("library"); void refreshRemote(); await loadLibrary($<HTMLInputElement>("search").value); }
 
 // ---------- configurações ----------
 const dlg = $<HTMLDialogElement>("settings");
@@ -213,15 +228,18 @@ async function play(appId: string, title: string | undefined) {
   backAction = () => void api.session.cancel();
   $("launch-title").textContent = "Conectando…";
   $("launch-detail").textContent = title ?? "";
+  let keep = false;
   try {
     const prepared = await api.session.prepare(appId, title);
     const settings = await api.settings.get();
-    await runStream(prepared, settings);
+    keep = (await runStream(prepared, settings)) === "dropped";
   } catch (e) {
     const m = cleanError(e);
     if (!/cancel/i.test(m)) toast(m);
   } finally {
-    await api.session.stop().catch(() => undefined);
+    // Queda de conexão/segundo plano: a sessão fica aberta na nuvem para retomar depois. Saída pelo usuário: encerra.
+    if (!keep) await api.session.stop().catch(() => undefined);
+    else await api.session.release().catch(() => undefined);
     playing = false;
     api.setFullscreen(false);
     backAction = undefined;
@@ -229,8 +247,8 @@ async function play(appId: string, title: string | undefined) {
   }
 }
 
-function runStream(prepared: PreparedSession, settings: StreamSettings): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+function runStream(prepared: PreparedSession, settings: StreamSettings): Promise<"exit" | "dropped"> {
+  return new Promise<"exit" | "dropped">((resolve, reject) => {
     const video = $<HTMLVideoElement>("video");
     const hint = $("hint");
     const stats = $("stats");
@@ -240,6 +258,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     let lastAt = 0;
     let controls: MobileControls | undefined;
     let finished = false;
+    let dropped = false;
 
     const stream = new StreamSession({
       session: { sessionId: prepared.sessionId, iceServers: prepared.iceServers },
@@ -259,7 +278,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
       stats.hidden = true;
       video.srcObject = null;
       stream.close("done");
-      err ? reject(err) : resolve();
+      err ? reject(err) : resolve(dropped ? "dropped" : "exit");
     };
 
     stream.on("track", (ev: any) => {
@@ -282,7 +301,11 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     });
     stream.on("error", (e) => toast(`Erro no stream: ${e.message}`));
     stream.on("closed", (reason) => {
-      if (reason !== "done") toast(reason === "bye" || reason === "peer-removed" ? "A sessão foi encerrada pelo servidor." : `Conexão encerrada (${reason}).`);
+      if (reason !== "done") {
+        const ended = reason === "bye" || reason === "peer-removed";
+        dropped = !ended;
+        toast(ended ? "A sessão foi encerrada pelo servidor." : "Conexão perdida. Sua sessão continua aberta: toque em Retomar.");
+      }
       finish();
     });
 

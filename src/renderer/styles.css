@@ -96,3 +96,7 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .acc-info { flex:1; min-width:180px; } .acc-name { font-weight:700; } .acc-st { font-size:13px; opacity:.8; }
 .acc-st.connected { color:var(--accent); } .acc-st.expired, .acc-st.sync_error { color:#ffb454; }
 .acc-btns { display:flex; gap:6px; flex-wrap:wrap; }
+
+.resume { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#1b2a10; border:1px solid var(--accent); border-radius:12px; padding:8px 12px; margin:0 0 10px; }
+.resume[hidden] { display:none; }
+.resume span { flex:1 1 200px; }
