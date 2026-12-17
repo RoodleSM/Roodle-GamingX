@@ -32,24 +32,71 @@
     <p class="muted small foot">Seu login fica guardado só neste aparelho, em armazenamento seguro.</p>
   </section>
 
-  <section id="view-library" class="view" hidden>
-    <header class="bar">
-      <input id="search" type="search" placeholder="Buscar jogo…" autocomplete="off" />
-      <form id="manual" class="row"><input id="manual-id" inputmode="numeric" pattern="\d{1,12}" placeholder="ID do app" size="8" /><button>Jogar</button></form>
-      <button id="btn-settings">Configurações</button>
-      <button id="btn-logout">Sair</button>
+  <section id="view-library" class="view lib" hidden>
+    <svg class="bg" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a0f1d" stop-opacity=".0"/><stop offset=".55" stop-color="#b3182a" stop-opacity=".85"/><stop offset="1" stop-color="#3a0610" stop-opacity=".2"/></linearGradient>
+        <linearGradient id="g2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e02033" stop-opacity=".9"/><stop offset="1" stop-color="#4a0712" stop-opacity=".0"/></linearGradient>
+        <radialGradient id="g3" cx=".2" cy="1" r=".8"><stop offset="0" stop-color="#9c1424" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      </defs>
+      <path d="M760 0 C1000 60 1250 30 1672 -30 L1672 330 C1500 200 1250 150 1040 70 C940 34 860 12 760 0 Z" fill="url(#g1)"/>
+      <path d="M1180 0 C1330 40 1500 20 1672 -10 L1672 120 C1500 90 1330 70 1180 0 Z" fill="url(#g2)" opacity=".7"/>
+      <path d="M0 150 C60 120 130 60 190 0 L0 0 Z" fill="url(#g2)" opacity=".85"/>
+      <path d="M0 560 C70 600 120 660 150 720 C80 700 30 690 0 700 Z" fill="url(#g2)" opacity=".5"/>
+      <rect x="0" y="500" width="1672" height="441" fill="url(#g3)"/>
+    </svg>
+
+    <header class="top">
+      <div class="brand" aria-label="Roodle Gaming">
+        <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3b4e"/><stop offset="1" stop-color="#b3101f"/></linearGradient></defs><path d="M8 6h30c11 0 18 6 18 15 0 7-4 12-11 14l13 23H44L33 38h-9v20H8z M24 18v10h13c4 0 6-2 6-5s-2-5-6-5z" fill="url(#rg)" fill-rule="evenodd"/><path d="M8 58V40l10 18z" fill="#7d0c18"/></svg>
+        <i class="sep"></i>
+      </div>
+      <nav class="pill" role="tablist" aria-label="Navegação">
+        <button id="nav-home" class="nav on" role="tab" aria-selected="true" aria-label="Início"><svg viewBox="0 0 24 24"><path d="M12 3.2 2.5 11.6c-.5.4-.2 1.2.4 1.2H5V20c0 .6.4 1 1 1h4v-5.5h4V21h4c.6 0 1-.4 1-1v-7.2h2.1c.6 0 .9-.8.4-1.2z" fill="currentColor"/></svg></button>
+        <button id="nav-lib" class="nav" role="tab" aria-selected="false" aria-label="Minha biblioteca"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.2" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="2.2" fill="currentColor"/><rect x="3" y="13" width="8" height="8" rx="2.2" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="2.2" fill="currentColor"/></svg></button>
+        <button id="nav-store" class="nav" role="tab" aria-selected="false" aria-label="Loja"><svg viewBox="0 0 24 24"><path d="M5.2 8h13.6c.6 0 1.1.5 1.1 1.1l-.8 10.5c-.1.8-.7 1.4-1.5 1.4H6.4c-.8 0-1.4-.6-1.5-1.4L4.1 9.1C4.1 8.5 4.6 8 5.2 8z" fill="currentColor"/><path d="M8.5 8V7a3.5 3.5 0 0 1 7 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.2 13.2c.7 1.2 1.7 1.8 2.8 1.8s2.1-.6 2.8-1.8" fill="none" stroke="#14101a" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        <button id="btn-settings" class="nav" aria-label="Configurações"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+      </nav>
+      <div class="status" aria-hidden="true">
+        <svg id="st-wifi" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.3a10.5 10.5 0 0 1 14 0M8.2 15.7a6 6 0 0 1 7.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
+        <svg id="st-bt" class="dim" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="batt"><i id="st-bar"><b id="st-fill"></b></i><span id="st-pct"></span></span>
+        <span class="vsep"></span>
+        <span id="st-clock">--:--</span>
+      </div>
     </header>
+
     <div id="resume-banner" class="resume" hidden>
       <span id="resume-text">Você tem uma sessão aberta na nuvem.</span>
-      <button id="resume-go" type="button">Retomar</button>
+      <button id="resume-go" type="button" class="primary">Retomar</button>
       <button id="resume-end" type="button">Encerrar</button>
     </div>
-    <div class="tabs" role="tablist">
-      <button id="tab-catalog" class="tab on" role="tab" aria-selected="true">Catálogo</button>
-      <button id="tab-mine" class="tab" role="tab" aria-selected="false">Minha biblioteca</button>
-    </div>
-    <p id="library-status" class="muted"></p>
-    <div id="grid" class="grid"></div>
+
+    <main id="page-home" class="page home">
+      <h2 class="sec" id="sec-recent">Continue jogando <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></h2>
+      <div id="recent" class="recent"></div>
+      <h2 class="sec" id="sec-discover">Descobertas para você <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></h2>
+      <div class="discover">
+        <button id="hero" class="hero" type="button">
+          <svg class="hero-ico" viewBox="0 0 64 40" aria-hidden="true"><path d="M17 4h30c6 0 10 4 12 12l3 14c1 5-2 9-7 9-3 0-5-1-7-4l-3-4H19l-3 4c-2 3-4 4-7 4-5 0-8-4-7-9l3-14C6 8 10 4 17 4z" fill="#f2e6e8" opacity=".92"/><path d="M19 13v10M14 18h10" stroke="#241018" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="14" r="2.4" fill="#241018"/><circle cx="49" cy="19" r="2.4" fill="#241018"/><circle cx="43" cy="24" r="2.4" fill="#241018"/><circle cx="37" cy="19" r="2.4" fill="#241018"/></svg>
+          <span class="hero-txt"><b>Jogue sem limites</b><span>Explore novos mundos<br />com o Roodle Gaming</span><span class="more">Ver mais <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
+          <svg class="pad" viewBox="0 0 320 200" aria-hidden="true"><defs><linearGradient id="pb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0a0a0d"/></linearGradient><linearGradient id="pr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff3b4e" stop-opacity="0"/><stop offset="1" stop-color="#ff3b4e"/></linearGradient></defs><path d="M60 40c20-14 50-18 100-18s80 4 100 18c26 18 50 70 52 118 1 26-24 40-46 24-16-12-30-34-46-44-12-8-34-10-60-10s-48 2-60 10c-16 10-30 32-46 44-22 16-47 2-46-24 2-48 26-100 52-118z" fill="url(#pb)" stroke="url(#pr)" stroke-width="3"/><circle cx="110" cy="102" r="20" fill="#0d0d10" stroke="#3a3a42" stroke-width="3"/><circle cx="210" cy="102" r="20" fill="#0d0d10" stroke="#3a3a42" stroke-width="3"/><path d="M70 70h14v-12h12v12h14v12H96v12H84V82H70z" fill="#1c1c22" stroke="#3a3a42" stroke-width="2"/><circle cx="256" cy="66" r="7" fill="none" stroke="#9fb8ff" stroke-width="3"/><circle cx="278" cy="86" r="7" fill="none" stroke="#ff7a8a" stroke-width="3"/><circle cx="234" cy="86" r="7" fill="none" stroke="#e8a0ff" stroke-width="3"/><circle cx="256" cy="106" r="7" fill="none" stroke="#8be0b0" stroke-width="3"/><rect x="146" y="50" width="28" height="12" rx="6" fill="#1c1c22"/></svg>
+        </button>
+        <button id="tile-cloud" class="tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.2a4.2 4.2 0 0 1-.6-8.3A6.2 6.2 0 0 1 18.2 9.6a4.3 4.3 0 0 1-.4 8.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Cloud Gaming</b><span>Jogue na nuvem</span></button>
+        <button id="tile-deals" class="tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5l4.6 4L12 5l4.4 7.5 4.6-4L19 19H5z" fill="currentColor"/></svg><b>Ofertas</b><span>Economize agora</span></button>
+        <button id="tile-hot" class="tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor"/></svg><b>Em alta</b><span>Os mais jogados</span></button>
+      </div>
+    </main>
+
+    <main id="page-grid" class="page gridpage" hidden>
+      <div class="gridbar">
+        <h2 id="grid-title">Loja</h2>
+        <input id="search" type="search" placeholder="Buscar jogo…" autocomplete="off" />
+        <form id="manual" class="row"><input id="manual-id" inputmode="numeric" pattern="\d{1,12}" placeholder="ID do app" size="8" /><button>Jogar</button></form>
+      </div>
+      <p id="library-status" class="muted"></p>
+      <div id="grid" class="grid"></div>
+    </main>
   </section>
 
   <section id="view-launch" class="view center" hidden>
@@ -92,6 +139,7 @@
       <label>Layout do teclado <select name="keyboardLayout"><option>en-US</option><option>pt-BR</option><option>pt-PT</option><option>es-ES</option><option>de-DE</option><option>fr-FR</option><option>it-IT</option><option>en-GB</option></select></label>
       <div class="row"><button value="ok" class="primary">Salvar</button><button value="cancel" formnovalidate>Fechar</button></div>
       <button type="button" id="btn-accounts">Contas de jogos (Steam, Epic, Ubisoft…)</button>
+      <button type="button" id="btn-logout">Sair da conta</button>
     </form>
   </dialog>
 

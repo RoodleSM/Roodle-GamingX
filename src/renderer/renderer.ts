@@ -53,7 +53,7 @@ $("btn-copy-code").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("user-code").textContent ?? ""); toast("Código copiado."); } catch { toast("Não foi possível copiar; digite o código."); }
 });
 $("btn-cancel-login").addEventListener("click", () => void api.auth.cancel());
-$("btn-logout").addEventListener("click", async () => { await api.auth.logout(); show("login"); });
+$("btn-logout").addEventListener("click", async () => { $<HTMLDialogElement>("settings").close(); await api.auth.logout(); page = "home"; show("login"); });
 
 // ---------- biblioteca ----------
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +74,7 @@ function tile(g: Game): HTMLElement {
   const t = document.createElement("div"); t.className = "t"; t.textContent = g.title;
   const s = document.createElement("div"); s.className = "s"; s.textContent = g.store;
   b.append(art, t, s);
-  b.addEventListener("click", () => void play(g.id, g.title));
+  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl));
   return b;
 }
 
@@ -101,16 +101,110 @@ async function loadLibrary(query: string) {
     if (seq === searchSeq) $("library-status").textContent = `Não foi possível carregar ${libMode === "mine" ? "a biblioteca" : "o catálogo"}: ${cleanError(e)}`;
   }
 }
-function setMode(m: LibMode) {
-  libMode = m;
-  for (const [id, mode] of [["tab-catalog", "catalog"], ["tab-mine", "mine"]] as const) {
-    $(id).classList.toggle("on", mode === m);
-    $(id).setAttribute("aria-selected", String(mode === m));
+type Page = "home" | "lib" | "store";
+let page: Page = "home";
+const NAV: Record<Page, string> = { home: "nav-home", lib: "nav-lib", store: "nav-store" };
+function setPage(p: Page) {
+  page = p;
+  for (const k of Object.keys(NAV) as Page[]) {
+    $(NAV[k]).classList.toggle("on", k === p);
+    $(NAV[k]).setAttribute("aria-selected", String(k === p));
   }
+  $("page-home").hidden = p !== "home";
+  $("page-grid").hidden = p === "home";
+  if (p === "home") { void renderHome(); return; }
+  libMode = p === "lib" ? "mine" : "catalog";
+  $("grid-title").textContent = p === "lib" ? "Minha biblioteca" : "Loja";
+  $("manual").hidden = p !== "store";
   void loadLibrary($<HTMLInputElement>("search").value);
 }
-$("tab-catalog").addEventListener("click", () => setMode("catalog"));
-$("tab-mine").addEventListener("click", () => setMode("mine"));
+$("nav-home").addEventListener("click", () => setPage("home"));
+$("nav-lib").addEventListener("click", () => setPage("lib"));
+$("nav-store").addEventListener("click", () => setPage("store"));
+
+// ---------- início: "Continue jogando" + descobertas ----------
+const RECENT_KEY = "gfn.recent";
+function loadRecents(): Game[] {
+  try {
+    const raw = JSON.parse(safeKV().getItem(RECENT_KEY) ?? "[]");
+    return (Array.isArray(raw) ? raw : []).filter((g) => g && /^\d{1,12}$/.test(String(g.id))).slice(0, 12).map((g) => ({
+      id: String(g.id), title: String(g.title ?? "").slice(0, 120) || `App ${g.id}`, store: "",
+      imageUrl: typeof g.imageUrl === "string" && g.imageUrl.startsWith("https://") ? g.imageUrl : undefined,
+    }));
+  } catch { return []; }
+}
+function rememberRecent(id: string, title: string | undefined, imageUrl: string | undefined) {
+  const known = loadRecents().find((g) => g.id === id);
+  const entry = { id, title: title ?? known?.title ?? `App ${id}`, imageUrl: imageUrl ?? known?.imageUrl };
+  const list = [entry, ...loadRecents().filter((g) => g.id !== id)].slice(0, 12);
+  try { safeKV().setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* sem armazenamento */ }
+}
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M9.6 7.4v9.2l7.4-4.6z" fill="#111"/></svg>';
+function pcard(g: Game, first: boolean, label: string): HTMLElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = first ? "pcard first" : "pcard";
+  b.setAttribute("aria-label", `${label}: ${g.title}`);
+  if (g.imageUrl) {
+    const img = document.createElement("img");
+    img.src = g.imageUrl; img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => img.remove());
+    b.append(img);
+  }
+  const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = g.title;
+  const go = document.createElement("div"); go.className = "go";
+  go.innerHTML = `<div class="pl">${PLAY_ICON}<span></span></div><div class="trk"></div>`;
+  (go.querySelector("span") as HTMLElement).textContent = label;
+  b.append(nm, go);
+  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl));
+  return b;
+}
+let homeSeq = 0;
+async function renderHome() {
+  const seq = ++homeSeq;
+  const box = $("recent");
+  const recents = loadRecents();
+  const draw = (items: Game[], nRecent: number) => {
+    if (seq !== homeSeq) return;
+    box.replaceChildren(...items.slice(0, 10).map((g, i) => pcard(g, i === 0, i < nRecent ? "Continuar" : "Jogar")));
+  };
+  draw(recents, recents.length);
+  if (recents.length >= 5) return;
+  // Completa com a sua biblioteca (mais jogados recentemente primeiro) e, se vazia, com o catálogo.
+  const seen = new Set(recents.map((g) => g.id));
+  const extra: Game[] = [];
+  try { mineCache ??= await api.library.list(); extra.push(...mineCache); } catch { /* sem biblioteca */ }
+  if (extra.length + recents.length < 5) { try { extra.push(...(await api.catalog.list(""))); } catch { /* sem catálogo */ } }
+  draw([...recents, ...extra.filter((g) => !seen.has(g.id) && (seen.add(g.id), true))], recents.length);
+}
+$("hero").addEventListener("click", () => setPage("store"));
+$("tile-cloud").addEventListener("click", () => setPage("store"));
+$("tile-hot").addEventListener("click", () => setPage("store"));
+$("tile-deals").addEventListener("click", () => toast("Ofertas das suas lojas: em breve."));
+$("sec-recent").addEventListener("click", () => setPage("lib"));
+$("sec-discover").addEventListener("click", () => setPage("store"));
+
+// ---------- barra de status (relógio, bateria, rede, controle) ----------
+function tickStatus() {
+  $("st-clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("st-wifi").classList.toggle("off", !navigator.onLine);
+  $("st-bt").classList.toggle("dim", !(navigator.getGamepads?.() ?? []).some((p) => p));
+}
+tickStatus();
+setInterval(tickStatus, 15000);
+window.addEventListener("online", tickStatus); window.addEventListener("offline", tickStatus);
+window.addEventListener("gamepadconnected", tickStatus); window.addEventListener("gamepaddisconnected", tickStatus);
+try {
+  (navigator as any).getBattery?.().then((bt: any) => {
+    const paint = () => {
+      const pct = Math.round(bt.level * 100);
+      $("st-pct").textContent = `${pct}%`;
+      ($("st-fill") as HTMLElement).style.width = `${Math.max(8, pct)}%`;
+      $("st-fill").parentElement!.parentElement!.classList.toggle("low", pct <= 15 && !bt.charging);
+    };
+    paint(); bt.addEventListener("levelchange", paint); bt.addEventListener("chargingchange", paint);
+  }).catch(() => undefined);
+} catch { /* sem Battery API */ }
 $<HTMLInputElement>("search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
   const q = (e.target as HTMLInputElement).value;
@@ -136,7 +230,7 @@ $("resume-end").addEventListener("click", async () => {
   $("resume-banner").hidden = true;
   try { await api.session.endRemote(); toast("Sessão encerrada."); } catch (e) { toast(cleanError(e)); await refreshRemote(); }
 });
-async function enterLibrary() { show("library"); void refreshRemote(); await loadLibrary($<HTMLInputElement>("search").value); }
+async function enterLibrary() { show("library"); void refreshRemote(); setPage(page); }
 
 // ---------- configurações ----------
 const dlg = $<HTMLDialogElement>("settings");
@@ -218,7 +312,7 @@ let backAction: (() => void) | undefined;   // definido durante launch/stream
 api.onBack(() => {
   if (accDlg.hasAttribute("open")) { $("acc-close").click(); return; }
   if ($("settings").hasAttribute("open")) { $<HTMLDialogElement>("settings").close(); return; }
-  if (backAction) backAction(); else api.exitApp();
+  if (backAction) backAction(); else if (page !== "home") setPage("home"); else api.exitApp();
 });
 $("btn-cancel-launch").addEventListener("click", () => void api.session.cancel());
 const offProgress = api.session.onProgress((p) => {
@@ -228,9 +322,10 @@ const offProgress = api.session.onProgress((p) => {
 });
 void offProgress;
 
-async function play(appId: string, title: string | undefined) {
+async function play(appId: string, title: string | undefined, imageUrl?: string) {
   if (playing) return;
   playing = true;
+  rememberRecent(appId, title, imageUrl);
   show("launch");
   backAction = () => void api.session.cancel();
   $("launch-title").textContent = "Conectando…";

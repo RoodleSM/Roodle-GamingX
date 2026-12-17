@@ -151,7 +151,12 @@ const lg = await page.evaluate(() => ({ log: window.__log, vault: [...window.__v
 check("login: authorize + token pelo HTTP nativo, com Origin e UA do OpenNOW", preLog.some((l) => l.includes("/device/authorize")) && lg.h["/token"].Origin === "https://play.geforcenow.com" && /Steam Deck/.test(lg.h["/token"]["User-Agent"]));
 check("tokens foram para o cofre nativo e NÃO para o localStorage", lg.vault.length === 1 && lg.vault[0][1].includes("ID-SECRET") && !lg.ls.includes("SECRET"));
 
-// ---- biblioteca
+// ---- início (Continue jogando / descobertas) e loja
+await page.waitForSelector(".pcard", { timeout: 8000 });
+check("início mostra 'Continue jogando' com cartões e as descobertas", (await page.locator(".pcard").count()) >= 2 && (await page.locator(".tile").count()) === 3 && !!(await page.locator("#hero").count()));
+check("primeiro cartão tem destaque e botão Continuar/Jogar", /Jogar|Continuar/.test(await page.textContent(".pcard.first .go")));
+await shot("1a-home.png");
+await page.tap("#nav-store");
 await page.waitForSelector(".game");
 check("catálogo renderizado", (await page.locator(".game").count()) === 2);
 await page.fill("#search", "portal");
@@ -161,11 +166,11 @@ await shot("1-library.png");
 
 // ---- minha biblioteca + contas de jogos
 await page.fill("#search", "");
-await page.tap("#tab-mine");
+await page.tap("#nav-lib");
 await page.waitForFunction(() => document.querySelector(".game .t")?.textContent === "Hades", null, { timeout: 8000 }).then(() => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", true), () => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", false));
 check("loja mostra +1 (várias lojas)", /\+1/.test(await page.textContent(".game")));
 await shot("1b-mine.png");
-await page.tap("#tab-catalog");
+await page.tap("#nav-store");
 await page.waitForFunction(() => document.querySelectorAll(".game").length === 2);
 await page.tap("#btn-settings");
 await page.tap("#btn-accounts");
