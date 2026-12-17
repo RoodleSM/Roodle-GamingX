@@ -267,3 +267,27 @@ test("login pendente: sobrevive à recarga do app, é retomado sem pedir código
   await assert.rejects(fourth.c.login(), { code: "cancelled" });
   assert.equal(saved, undefined);
 });
+
+test("login: erro de rede ao voltar do navegador não derruba o login (tenta de novo) e o token guardado sobrevive sem rede", async () => {
+  const { c, engine, store } = makeController();
+  const tokens = { accessToken: "A", refreshToken: "R", expiresAt: Date.now() + 3_600_000 };
+  let polls = 0;
+  (engine.auth as any).startLogin = async () => ({ deviceCode: "d", userCode: "ABCD", verificationUri: "https://v", verificationUriComplete: "https://v?c=1", intervalSeconds: 1, expiresAt: Date.now() + 60_000 });
+  (engine.auth as any).pollLogin = async () => {
+    if (++polls <= 3) throw new Error('network error: Unable to resolve host "login.nvidia.com"');
+    return { status: "authorized", tokens };
+  };
+  await c.login();
+  assert.equal(polls, 4);
+  assert.deepEqual(store.load(), tokens);
+  // próxima abertura do app, token vencido e sem rede: continua logado (não pede login de novo)
+  const old = { accessToken: "A", refreshToken: "R", expiresAt: Date.now() - 1000 };
+  store.save(old as any);
+  (engine.auth as any).ensureFresh = async () => { throw new Error("network error"); };
+  assert.deepEqual(await c.authStatus(), { signedIn: true });
+  assert.deepEqual(store.load(), old);
+  // token revogado de verdade: desloga
+  (engine.auth as any).ensureFresh = async () => { throw Object.assign(new Error("x"), { code: "session_revoked" }); };
+  (engine as any).tokens = undefined;
+  assert.deepEqual(await c.authStatus(), { signedIn: false });
+});

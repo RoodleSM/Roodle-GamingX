@@ -103,9 +103,19 @@ export class AppController {
       verificationUriComplete: challenge.verificationUriComplete, expiresAt: challenge.expiresAt,
     });
     let finished = false;
+    let softErrors = 0;
     try {
       for (;;) {
-        const r = await auth.pollLogin(challenge);
+        let r;
+        try {
+          r = await auth.pollLogin(challenge);
+        } catch (e) {
+          // Rede indisponível (ex.: o app acabou de voltar do navegador e o Android ainda reconecta): tenta de novo até o código expirar.
+          if (abort.signal.aborted) throw new EngineError("cancelled", "Login cancelled");
+          if (challenge.expiresAt <= Date.now()) throw e;
+          await sleep(2000, abort.signal);
+          continue;
+        }
         if (abort.signal.aborted) throw new EngineError("cancelled", "Login cancelled");
         if (r.status === "authorized") {
           await this.d.engine.store.save(r.tokens);
@@ -114,6 +124,7 @@ export class AppController {
           return;
         }
         if (r.status === "pending" || r.status === "slow_down") { await sleep(r.retryAfterMs, abort.signal); continue; }
+        if (r.status === "error" && ++softErrors <= 5) { await sleep(2000, abort.signal); continue; }
         finished = true;
         throw new EngineError(`login_${r.status}`, r.error);
       }

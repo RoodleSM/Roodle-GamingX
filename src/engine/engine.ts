@@ -71,8 +71,9 @@ export class GfnEngine {
     this.tokens = await this.store.load();
     if (!this.tokens) return false;
     try { await this.currentTokens(); return true; } catch (e) {
+      // Só um token realmente revogado desloga. Sem rede/erro do servidor, o login guardado é mantido (login permanente).
       if ((e as EngineError).code === "session_revoked") { this.tokens = undefined; await this.store.clear(); return false; }
-      throw e;
+      return true;
     }
   }
 
