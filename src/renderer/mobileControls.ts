@@ -12,6 +12,7 @@ export interface MobileControls {
   setTrackpad(on: boolean): void;
   setSensitivity(v: number): void;
   setPadOpacity(v: number): void;
+  setStretch(on: boolean): void;
   /** Teclado virtual (não persistido: começa fechado). Esconde o gamepad virtual enquanto aberto. */
   setKeyboard(on: boolean): void;
   readonly keyboardOpen: boolean;
@@ -49,6 +50,7 @@ export function attachMobileControls(o: MobileControlsOptions): MobileControls {
     pad.setVisible(prefs.pad && !kb.visible);
     o.surface.style.pointerEvents = prefs.trackpad ? "auto" : "none";
     if (!prefs.trackpad) trackpad.cancel();
+    o.surface.parentElement?.classList.toggle("stretch", prefs.stretch);
     o.padRoot.style.setProperty("--vpad-opacity", String(prefs.padOpacity));
   };
   apply();
@@ -59,6 +61,7 @@ export function attachMobileControls(o: MobileControlsOptions): MobileControls {
     setPad(on) { prefs.pad = on; save(); },
     setTrackpad(on) { prefs.trackpad = on; save(); },
     setSensitivity(v) { prefs.sensitivity = Math.min(4, Math.max(0.5, v)); trackpad.sensitivity = prefs.sensitivity; save(); },
+    setStretch(on) { prefs.stretch = on; save(); },
     setPadOpacity(v) { prefs.padOpacity = Math.min(1, Math.max(0.2, v)); save(); },
     setKeyboard(on) { kb.setVisible(on); apply(); },
     get keyboardOpen() { return kb.visible; },

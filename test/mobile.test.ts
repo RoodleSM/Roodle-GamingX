@@ -144,8 +144,8 @@ test("prefs: valores inválidos voltam ao padrão e são limitados", () => {
   const m = new Map<string, string>();
   const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
-  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0 });
-  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2 });
+  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0, stretch: true });
+  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2, stretch: true });
   m.set("gfn.ui", "{");
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
 });
@@ -216,4 +216,12 @@ test("teclado virtual: tecla comum segura/solta; Shift 'once' vale para 1 tecla;
   const rel = ev.slice(-4).map((e) => [e[0], e[1]]);
   assert.deepEqual(rel.sort(), [[0x20, false], [0x2e, false], [0xa2, false], [0xa4, false]].sort());
   assert.equal(kb.state("ControlLeft"), "off");
+});
+
+test("prefs: esticar vídeo vem ligado e é persistido", () => {
+  const m = new Map<string, string>();
+  const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  assert.equal(loadPrefs(kv).stretch, true);
+  savePrefs(kv, { ...DEFAULT_PREFS, stretch: false });
+  assert.equal(loadPrefs(kv).stretch, false);
 });

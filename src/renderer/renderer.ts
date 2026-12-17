@@ -342,12 +342,14 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     controls = attachMobileControls({ stream, surface: $("touch-surface"), padRoot: $("vpad-root"), keyboardRoot: $("kb-root"), kv: safeKV(), haptic: (ms) => api.vibrate(ms), onGuide: () => toggleMenu() });
     const sync = () => {
       const p = controls!.prefs;
+      $<HTMLInputElement>("opt-stretch").checked = p.stretch;
       $<HTMLInputElement>("opt-pad").checked = p.pad;
       $<HTMLInputElement>("opt-trackpad").checked = p.trackpad;
       $<HTMLInputElement>("opt-sens").value = String(p.sensitivity);
       $<HTMLInputElement>("opt-opacity").value = String(p.padOpacity);
     };
     sync();
+    $<HTMLInputElement>("opt-stretch").onchange = (e) => controls!.setStretch((e.target as HTMLInputElement).checked);
     $<HTMLInputElement>("opt-pad").onchange = (e) => controls!.setPad((e.target as HTMLInputElement).checked);
     $<HTMLInputElement>("opt-trackpad").onchange = (e) => controls!.setTrackpad((e.target as HTMLInputElement).checked);
     $<HTMLInputElement>("opt-sens").oninput = (e) => controls!.setSensitivity(Number((e.target as HTMLInputElement).value));

@@ -129,3 +129,7 @@ details.other img { background:#fff; border-radius:8px; padding:6px; display:blo
   .login .card.wait > p.muted.small:nth-of-type(2) { display:block; }
   .login .card.wait > .row { grid-column:1 / -1; justify-content:center; }
 }
+
+#view-stream.stretch #video { object-fit:fill; }
+/* app em tela cheia de verdade: o conteúdo vai até a borda e só os controles respeitam o recorte (notch) */
+#view-library { padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); padding-top:max(8px, env(safe-area-inset-top)); }

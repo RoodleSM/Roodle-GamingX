@@ -413,7 +413,7 @@ public class GfnNativePlugin extends Plugin {
                     w.setAttributes(lp);
                 }
             } else {
-                c.show(WindowInsetsCompat.Type.systemBars());
+                c.hide(WindowInsetsCompat.Type.systemBars());   // o app inteiro fica em tela cheia
                 w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
             call.resolve();
