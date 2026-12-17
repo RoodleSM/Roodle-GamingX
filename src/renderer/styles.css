@@ -63,6 +63,8 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .vbtn.rb { right:calc(var(--u) * 3 + env(safe-area-inset-right)); top:calc(var(--u) * 14); }
 .vbtn.back,.vbtn.start { width:calc(var(--u) * 9); height:calc(var(--u) * 7); border-radius:calc(var(--u) * 3); bottom:calc(var(--u) * 4); }
 .vbtn.back { left:calc(50% - var(--u) * 11); } .vbtn.start { left:calc(50% + var(--u) * 2); }
+.vbtn.l3,.vbtn.r3 { width:calc(var(--u) * 10); height:calc(var(--u) * 10); bottom:calc(var(--u) * 14); font-size:calc(var(--u) * 3.4); }
+.vbtn.l3 { left:calc(var(--u) * 38 + env(safe-area-inset-left)); } .vbtn.r3 { right:calc(var(--u) * 38 + env(safe-area-inset-right)); }
 .vbtn.up,.vbtn.down,.vbtn.left,.vbtn.right { width:calc(var(--u) * 9); height:calc(var(--u) * 9); border-radius:calc(var(--u) * 2); }
 .vbtn.up { left:calc(var(--u) * 12 + env(safe-area-inset-left)); bottom:calc(var(--u) * 57); }
 .vbtn.down { left:calc(var(--u) * 12 + env(safe-area-inset-left)); bottom:calc(var(--u) * 39); }

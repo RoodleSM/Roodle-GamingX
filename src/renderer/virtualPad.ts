@@ -44,6 +44,7 @@ const BUTTONS: { cls: string; label: string; idx: number }[] = [
   { cls: "lb", label: "LB", idx: BTN.LB }, { cls: "rb", label: "RB", idx: BTN.RB },
   { cls: "lt", label: "LT", idx: BTN.LT }, { cls: "rt", label: "RT", idx: BTN.RT },
   { cls: "back", label: "◀", idx: BTN.BACK }, { cls: "start", label: "☰", idx: BTN.START },
+  { cls: "l3", label: "L3", idx: BTN.L3 }, { cls: "r3", label: "R3", idx: BTN.R3 },
   { cls: "up", label: "▲", idx: BTN.UP }, { cls: "down", label: "▼", idx: BTN.DOWN },
   { cls: "left", label: "◀", idx: BTN.LEFT }, { cls: "right", label: "▶", idx: BTN.RIGHT },
 ];

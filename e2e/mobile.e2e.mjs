@@ -222,6 +222,17 @@ await touch("touchStart", [A, [L[0] + L[2] * 0.8, L[1]]]); await page.waitForTim
 pk = await received();
 check("multitoque: A e analógico ao mesmo tempo", pk.filter((p) => p[9] === 0x21 && p[12] === 12).some((p) => btn(p) === 0x1000 && sx(p) > 20000));
 await touch("touchEnd", []); await page.waitForTimeout(500);
+await clear();
+{ const c = await center('.vbtn.l3'); await touch("touchStart", [c]); await page.waitForTimeout(150); await touch("touchEnd", []); }
+await page.waitForTimeout(500);
+const l3 = (await received()).filter((p) => p[9] === 0x21 && p[12] === 12).map(btn);
+check("botão L3 na tela envia 0x40 e depois solta", l3.includes(0x40) && l3.at(-1) === 0, l3.join(","));
+await clear();
+{ const c = await center('.vbtn.r3'); await touch("touchStart", [c]); await page.waitForTimeout(150); await touch("touchEnd", []); }
+await page.waitForTimeout(500);
+const r3 = (await received()).filter((p) => p[9] === 0x21 && p[12] === 12).map(btn);
+check("botão R3 na tela envia 0x80 e depois solta", r3.includes(0x80) && r3.at(-1) === 0, r3.join(","));
+await touch("touchEnd", []); await page.waitForTimeout(500);
 
 // ---- toque como mouse (trackpad)
 await clear();

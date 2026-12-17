@@ -118,6 +118,28 @@ test("padInput: virtual vira slot 0; com físico soma; ao sumir envia neutro", (
   void off;
 });
 
+test("padInput: analógico/botão ativo é reenviado a cada 100 ms; parado não; L3/R3 viram 0x40/0x80", () => {
+  const sent: any[] = [];
+  const stream: any = { isPaused: false, sendGamepad: (g: any) => (sent.push(g), true) };
+  const vp = new VirtualPadModel();
+  let t = 1000;
+  const intervals: (() => void)[] = [];
+  const realSet = globalThis.setInterval;
+  (globalThis as any).setInterval = (f: () => void) => { intervals.push(f); return 1; };
+  attachPads(stream, { virtual: () => vp.snapshot(), getPads: () => [], now: () => t });
+  (globalThis as any).setInterval = realSet;
+  const tick = intervals[0];
+  tick(); assert.equal(sent.length, 1);                  // neutro: uma vez
+  t += 500; tick(); assert.equal(sent.length, 1);        // neutro não repete
+  vp.setStick("left", 1, 0); tick(); assert.equal(sent.length, 2);
+  t += 50; tick(); assert.equal(sent.length, 2);         // <100 ms
+  t += 60; tick(); assert.equal(sent.length, 3);         // repete com o analógico segurado
+  assert.ok(sent.at(-1).leftStickX > 30000);
+  vp.releaseAll(); tick(); assert.equal(sent.at(-1).leftStickX, 0);
+  vp.setButton(BTN.L3, true); vp.setButton(BTN.R3, true); tick();
+  assert.equal(sent.at(-1).buttons, 0x40 | 0x80);
+});
+
 test("prefs: valores inválidos voltam ao padrão e são limitados", () => {
   const m = new Map<string, string>();
   const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };

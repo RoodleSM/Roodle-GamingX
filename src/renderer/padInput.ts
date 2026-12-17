@@ -9,7 +9,12 @@ export interface PadInputOptions {
   onGuide?: () => void;
   getPads?: () => ArrayLike<PadLike | null>;
   intervalMs?: number;
+  now?: () => number;
 }
+
+/** Enquanto um analógico/gatilho/botão está ativo, reenvia o estado a cada 100 ms (o servidor espera fluxo contínuo, como um controle real). */
+const REPEAT_MS = 100;
+const isActive = (g: GamepadState) => g.buttons !== 0 || g.leftTrigger !== 0 || g.rightTrigger !== 0 || g.leftStickX !== 0 || g.leftStickY !== 0 || g.rightStickX !== 0 || g.rightStickY !== 0;
 
 const neutral = (slot: number, bitmap: number): GamepadState => ({ controllerId: slot, bitmap, buttons: 0, leftTrigger: 0, rightTrigger: 0, leftStickX: 0, leftStickY: 0, rightStickX: 0, rightStickY: 0 });
 
@@ -19,13 +24,15 @@ const neutral = (slot: number, bitmap: number): GamepadState => ({ controllerId:
  */
 export function attachPads(stream: StreamSession, o: PadInputOptions = {}): () => void {
   const last = new Map<number, GamepadState>();
+  const sentAt = new Map<number, number>();
+  const now = o.now ?? (() => Date.now());
   let lastCount = 0;
   let guideLatched = false;
   const getPads = o.getPads ?? (() => navigator.getGamepads() as unknown as ArrayLike<PadLike | null>);
 
   const poll = () => {
     // Pausado (app em segundo plano): o servidor já foi zerado. Esquece o último estado para reenviar ao voltar.
-    if (stream.isPaused) { last.clear(); lastCount = 0; return; }
+    if (stream.isPaused) { last.clear(); sentAt.clear(); lastCount = 0; return; }
     const phys = connectedStandardPads(getPads());
     const virt = o.virtual?.();
     const count = Math.max(phys.length, virt ? 1 : 0);
@@ -33,11 +40,13 @@ export function attachPads(stream: StreamSession, o: PadInputOptions = {}): () =
     const guide = phys.some(isGuidePressed);
     if (guide && !guideLatched) o.onGuide?.();
     guideLatched = guide;
-    for (let slot = count; slot < lastCount; slot++) { stream.sendGamepad(neutral(slot, bitmap)); last.delete(slot); }
+    for (let slot = count; slot < lastCount; slot++) { stream.sendGamepad(neutral(slot, bitmap)); last.delete(slot); sentAt.delete(slot); }
     for (let slot = 0; slot < count; slot++) {
       let state = phys[slot] ? toGamepadState(phys[slot], slot, bitmap) : toGamepadState(virt!, slot, bitmap);
       if (slot === 0 && phys[0] && virt) state = mergeStates(state, toGamepadState(virt, 0, bitmap));
-      if (!sameState(last.get(slot), state) && stream.sendGamepad(state)) last.set(slot, state);
+      const t = now();
+      const due = isActive(state) && t - (sentAt.get(slot) ?? 0) >= REPEAT_MS;
+      if ((!sameState(last.get(slot), state) || due) && stream.sendGamepad(state)) { last.set(slot, state); sentAt.set(slot, t); }
     }
     lastCount = count;
   };
