@@ -15,6 +15,7 @@ Baseado no protocolo estudado no [OpenNOW](https://github.com/OpenCloudGaming/Op
   - **Controle físico** Bluetooth/USB (Gamepad API, mapeamento *standard*, até 4). Botão Guide abre o menu.
   - **Gamepad virtual** multitoque (2 analógicos, A/B/X/Y, D-pad, LB/RB/LT/RT, Start/Back) com vibração e opacidade ajustável.
   - **Toque como trackpad**: arrastar = mover; toque = clique; toque+arrastar = segurar botão esquerdo; 2 dedos = botão direito; 2 dedos arrastando = rolagem.
+  - **Teclado virtual** (botão ⌨ no topo): QWERTY completo + camada F1–F12/Ins/Del/Home/End/PgUp/PgDn/numpad. Segura e multitoque funcionam; Shift/Ctrl/Alt/Win: 1 toque = próxima tecla, 2 toques = travado, 3º solta.
   - Teclado/mouse físicos (OTG/Bluetooth) também funcionam.
 - Tela cheia imersiva, tela sempre ligada durante o jogo, botão Voltar (cancela/abre o menu de saída).
 - Ao sair (ou fechar o app) a sessão na nuvem é encerrada para não deixar uma máquina alocada.
@@ -57,7 +58,7 @@ Para testar no celular conectado por USB: `npx cap run android`.
 ## Limites conhecidos
 
 - Não testado contra o serviço real; se algo falhar no login/sessão, os suspeitos são os cabeçalhos do CloudMatch e o endereço de sinalização.
-- Sem teclado virtual na tela (use teclado físico). Rumble/haptics do controle físico não é repassado.
+- O teclado virtual é próprio do app (posição das teclas, layout US); acentos dependem do layout escolhido em Configurações. Rumble do controle físico não é repassado.
 - Requer Android 7.0+ (API 24) e um WebView recente (Chrome/WebView ≥ 100) com WebRTC e H.264.
 - Mudar o idioma/layout do teclado é feito em *Configurações*.
 

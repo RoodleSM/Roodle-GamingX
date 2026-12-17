@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Trackpad, MOUSE } from "../src/renderer/touch.js";
 import { VirtualPadModel, BTN, stickVector } from "../src/renderer/virtualPad.js";
 import { toGamepadState, mergeStates, padBitmap } from "../src/renderer/gamepad.js";
+import { VirtualKeyboardModel } from "../src/renderer/virtualKeyboard.js";
 import { attachPads } from "../src/renderer/padInput.js";
 import { loadPrefs, savePrefs, DEFAULT_PREFS } from "../src/renderer/prefs.js";
 import { nativeFetch, nativeSocketFactory } from "../src/mobile/nativeNet.js";
@@ -164,4 +165,33 @@ test("WebSocket nativo + SignalingClient: Origin/subprotocolo, filtro por id, ac
   client.close();
   assert.ok(!calls.some((c) => c[0] === "close"));                           // já fechado: não fecha de novo
   await assert.rejects(new SignalingClient("S", "wss://h/", { onMessage() {}, onError() {} }, nativeSocketFactory({ ...native, wsOpen: async () => { throw new Error("recusado"); } })()).connect(), { code: "webrtc-signaling-failed" });
+});
+
+test("teclado virtual: tecla comum segura/solta; Shift 'once' vale para 1 tecla; 'lock' fica até o 3º toque", () => {
+  const ev: [number, boolean, number][] = [];
+  const kb = new VirtualKeyboardModel((vk, p, m) => ev.push([vk, p, m]));
+  kb.down("KeyW"); kb.down("KeyW"); kb.up("KeyW");                     // repetição do mesmo dedo é ignorada
+  assert.deepEqual(ev, [[0x57, true, 0], [0x57, false, 0]]);
+  ev.length = 0;
+  kb.tapModifier("ShiftLeft"); kb.down("KeyA"); kb.up("KeyA");        // once
+  assert.deepEqual(ev, [[0xa0, true, 0], [0x41, true, 1], [0x41, false, 1], [0xa0, false, 0]]);
+  assert.equal(kb.state("ShiftLeft"), "off");
+  ev.length = 0;
+  kb.tapModifier("ShiftLeft"); kb.tapModifier("ShiftLeft");           // lock
+  kb.down("KeyW"); kb.up("KeyW"); kb.down("KeyW"); kb.up("KeyW");
+  assert.equal(kb.state("ShiftLeft"), "lock");
+  assert.deepEqual(ev.filter((e) => e[0] === 0xa0), [[0xa0, true, 0]]);  // só o 1º envio, nunca solta sozinho
+  assert.ok(ev.filter((e) => e[0] === 0x57).every((e) => e[2] === 1));
+  kb.tapModifier("ShiftLeft");                                         // 3º toque solta
+  assert.deepEqual(ev.at(-1), [0xa0, false, 0]);
+  ev.length = 0;
+  kb.tapModifier("ControlLeft"); kb.tapModifier("AltLeft"); kb.down("Delete");
+  assert.deepEqual(ev.at(-1), [0x2e, true, 6]);                        // Ctrl+Alt+Del = máscara 2|4
+  kb.down("Space");                                                    // várias teclas ao mesmo tempo
+  assert.equal(kb.active, true);
+  kb.releaseAll();
+  assert.equal(kb.active, false);
+  const rel = ev.slice(-4).map((e) => [e[0], e[1]]);
+  assert.deepEqual(rel.sort(), [[0x20, false], [0x2e, false], [0xa2, false], [0xa4, false]].sort());
+  assert.equal(kb.state("ControlLeft"), "off");
 });

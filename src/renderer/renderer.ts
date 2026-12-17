@@ -195,7 +195,10 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     stream.on("input-ready", () => {
       show("stream");
       api.setFullscreen(true);
-      backAction = () => { toggleMenu(false); confirm.hidden = !confirm.hidden; };
+      backAction = () => {
+        if (controls?.keyboardOpen) { controls.setKeyboard(false); $("btn-kb").classList.remove("active"); return; }
+        toggleMenu(false); confirm.hidden = !confirm.hidden;
+      };
       hint.classList.remove("fade");
       setTimeout(() => hint.classList.add("fade"), 6000);
       video.focus();
@@ -212,6 +215,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     $("btn-exit-yes").onclick = () => finish();
     $("btn-exit-no").onclick = () => { confirm.hidden = true; };
     $("btn-menu").onclick = () => toggleMenu();
+    $("btn-kb").onclick = () => { toggleMenu(false); controls?.setKeyboard(!controls.keyboardOpen); $("btn-kb").classList.toggle("active", !!controls?.keyboardOpen); };
     $("btn-menu-exit").onclick = () => { toggleMenu(false); confirm.hidden = false; };
     const toggleStats = () => {
       stats.hidden = !stats.hidden;
@@ -228,7 +232,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     };
     // Teclado/mouse físicos (Bluetooth/USB) + toque, gamepad virtual e controles físicos.
     detach = attachCapture(stream, video, { toggleStats, toggleFullscreen() { /* sempre imersivo no celular */ }, requestExit() { confirm.hidden = !confirm.hidden; } });
-    controls = attachMobileControls({ stream, surface: $("touch-surface"), padRoot: $("vpad-root"), kv: safeKV(), haptic: (ms) => api.vibrate(ms), onGuide: () => toggleMenu() });
+    controls = attachMobileControls({ stream, surface: $("touch-surface"), padRoot: $("vpad-root"), keyboardRoot: $("kb-root"), kv: safeKV(), haptic: (ms) => api.vibrate(ms), onGuide: () => toggleMenu() });
     const sync = () => {
       const p = controls!.prefs;
       $<HTMLInputElement>("opt-pad").checked = p.pad;

@@ -217,6 +217,38 @@ await page.check("#opt-pad");
 await page.tap("#opt-stats");
 await page.waitForFunction(() => document.getElementById("stats").textContent.includes("fps"), null, { timeout: 5000 }).then(() => check("estatísticas de vídeo", true), () => check("estatísticas de vídeo", false));
 
+// ---- teclado virtual
+await page.waitForTimeout(800);
+await page.tap("#btn-kb");
+await page.waitForSelector(".vkb:not([hidden])");
+check("teclado virtual abre e esconde o gamepad virtual", await page.isHidden(".vpad"));
+await shot("4-keyboard.png");
+await clear();
+const Q = await center('.vk[data-code="KeyQ"]');
+await touch("touchStart", [Q]); await page.waitForTimeout(400); await touch("touchEnd", []); await page.waitForTimeout(400);
+pk = await received();
+const keys = pk.filter((p) => p[10] === 3 || p[10] === 4).map((p) => [p[10], (p[14] << 8) | p[15], (p[16] << 8) | p[17]]);
+check("tecla Q: pressiona e solta com VK 0x51", JSON.stringify(keys) === JSON.stringify([[3, 0x51, 0], [4, 0x51, 0]]), JSON.stringify(keys));
+await clear();
+const SH = await center('.vk[data-code="ShiftLeft"]');
+await touch("touchStart", [SH]); await touch("touchEnd", []); await page.waitForTimeout(300);
+const A2 = await center('.vk[data-code="KeyA"]');
+await touch("touchStart", [A2]); await page.waitForTimeout(300); await touch("touchEnd", []); await page.waitForTimeout(400);
+pk = await received();
+const keys2 = pk.filter((p) => p[10] === 3 || p[10] === 4).map((p) => [p[10], (p[14] << 8) | p[15], (p[16] << 8) | p[17]]);
+check("Shift (um toque) + A: Shift pressionado, A com máscara shift, Shift solto depois", JSON.stringify(keys2) === JSON.stringify([[3, 0xa0, 0], [3, 0x41, 1], [4, 0x41, 1], [4, 0xa0, 0]]), JSON.stringify(keys2));
+await clear();
+const FNK = await center('.vk[data-code="Fn"]');
+await touch("touchStart", [FNK]); await touch("touchEnd", []); await page.waitForTimeout(300);
+const F5 = await center('.vk[data-code="F5"]');
+await touch("touchStart", [F5]); await page.waitForTimeout(300); await touch("touchEnd", []); await page.waitForTimeout(400);
+pk = await received();
+check("camada F1-F12: F5 envia VK 0x74", pk.some((p) => p[10] === 3 && ((p[14] << 8) | p[15]) === 0x74));
+await page.waitForTimeout(800);
+await page.tap("#btn-kb");
+await page.waitForSelector(".vkb", { state: "hidden" });
+check("fechar o teclado traz o gamepad virtual de volta", await page.isVisible(".vpad"));
+
 // ---- sair
 await page.tap("#btn-menu");
 await page.tap("#btn-menu-exit");

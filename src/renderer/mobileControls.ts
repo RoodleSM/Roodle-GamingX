@@ -3,6 +3,7 @@ import type { KV } from "../core/settings.js";
 import { attachPads } from "./padInput.js";
 import { Trackpad, attachTrackpad } from "./touch.js";
 import { mountVirtualPad } from "./virtualPad.js";
+import { mountVirtualKeyboard } from "./virtualKeyboard.js";
 import { loadPrefs, savePrefs, type UiPrefs } from "./prefs.js";
 
 export interface MobileControls {
@@ -11,6 +12,9 @@ export interface MobileControls {
   setTrackpad(on: boolean): void;
   setSensitivity(v: number): void;
   setPadOpacity(v: number): void;
+  /** Teclado virtual (não persistido: começa fechado). Esconde o gamepad virtual enquanto aberto. */
+  setKeyboard(on: boolean): void;
+  readonly keyboardOpen: boolean;
   detach(): void;
 }
 
@@ -20,6 +24,8 @@ export interface MobileControlsOptions {
   surface: HTMLElement;
   /** Contêiner onde o gamepad virtual é montado. */
   padRoot: HTMLElement;
+  /** Contêiner do teclado virtual (padrão: padRoot). */
+  keyboardRoot?: HTMLElement;
   kv: KV;
   haptic?: (ms: number) => void;
   onGuide?: () => void;
@@ -36,10 +42,11 @@ export function attachMobileControls(o: MobileControlsOptions): MobileControls {
   const trackpad = new Trackpad(sink, { sensitivity: prefs.sensitivity });
   const detachTouch = attachTrackpad(o.surface, trackpad);
   const pad = mountVirtualPad(o.padRoot, o.haptic);
-  const detachPads = attachPads(o.stream, { virtual: () => (prefs.pad ? pad.model.snapshot() : undefined), onGuide: o.onGuide });
+  const kb = mountVirtualKeyboard(o.keyboardRoot ?? o.padRoot, (vk, pressed, mods) => o.stream.sendKey(vk, pressed, mods), o.haptic);
+  const detachPads = attachPads(o.stream, { virtual: () => (prefs.pad && !kb.visible ? pad.model.snapshot() : undefined), onGuide: o.onGuide });
 
   const apply = () => {
-    pad.setVisible(prefs.pad);
+    pad.setVisible(prefs.pad && !kb.visible);
     o.surface.style.pointerEvents = prefs.trackpad ? "auto" : "none";
     if (!prefs.trackpad) trackpad.cancel();
     o.padRoot.style.setProperty("--vpad-opacity", String(prefs.padOpacity));
@@ -53,6 +60,8 @@ export function attachMobileControls(o: MobileControlsOptions): MobileControls {
     setTrackpad(on) { prefs.trackpad = on; save(); },
     setSensitivity(v) { prefs.sensitivity = Math.min(4, Math.max(0.5, v)); trackpad.sensitivity = prefs.sensitivity; save(); },
     setPadOpacity(v) { prefs.padOpacity = Math.min(1, Math.max(0.2, v)); save(); },
-    detach() { detachTouch(); detachPads(); pad.destroy(); },
+    setKeyboard(on) { kb.setVisible(on); apply(); },
+    get keyboardOpen() { return kb.visible; },
+    detach() { detachTouch(); detachPads(); pad.destroy(); kb.destroy(); },
   };
 }

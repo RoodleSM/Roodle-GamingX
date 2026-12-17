@@ -72,3 +72,14 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .vstick.left { left:calc(var(--u) * 6 + env(safe-area-inset-left)); }
 .vstick.right { right:calc(var(--u) * 6 + env(safe-area-inset-right)); bottom:calc(var(--u) * 4); }
 .vstick .knob { position:absolute; left:30%; top:30%; width:40%; height:40%; border-radius:50%; background:#4b5866; border:2px solid #8a96a3; }
+
+/* ---- teclado virtual ---- */
+.kb-btn { left:calc(50% + 52px); transform:none; }
+.kb-btn.active { opacity:1; background:var(--accent); color:#0b1200; }
+.kb-root { position:absolute; left:0; right:0; bottom:0; z-index:4; pointer-events:none; }
+.vkb { pointer-events:auto; touch-action:none; background:rgba(11,13,16,.88); padding:6px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--line); }
+.vkb[hidden] { display:none; }
+.vkrow { display:flex; gap:4px; }
+.vk { flex:1; min-width:0; height:clamp(28px, 9.5vh, 38px); display:flex; align-items:center; justify-content:center; background:#202830; border:1px solid #4b5866; border-radius:6px; color:#e8edf2; font:600 clamp(11px, 3.4vh, 16px) system-ui; user-select:none; }
+.vk.on, .vk[data-state="once"] { background:var(--accent); color:#0b1200; border-color:var(--accent); }
+.vk[data-state="lock"] { background:#e8edf2; color:#0b1200; border-color:#fff; box-shadow:inset 0 -3px 0 var(--accent); }
