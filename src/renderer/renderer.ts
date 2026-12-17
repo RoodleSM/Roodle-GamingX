@@ -24,8 +24,11 @@ function toast(message: string) {
 
 // ---------- login ----------
 let challengeUrl = "";
+let autoOpen = false;
 api.auth.onChallenge(async (c) => {
   challengeUrl = c.verificationUriComplete;
+  // Fluxo de celular: o login já abre no navegador com o código preenchido (sem digitar nem escanear).
+  if (autoOpen) { autoOpen = false; void api.openExternal(challengeUrl); }
   $("user-code").textContent = c.userCode;
   try { $<HTMLImageElement>("qr").src = await QRCode.toDataURL(c.verificationUriComplete, { margin: 1, width: 180 }); } catch { /* sem QR: o código basta */ }
   $("challenge").hidden = false;
@@ -33,6 +36,7 @@ api.auth.onChallenge(async (c) => {
 
 async function doLogin(resume = false) {
   $<HTMLButtonElement>("btn-login").disabled = true;
+  autoOpen = !resume;
   try {
     await api.auth.login(resume);
     $("challenge").hidden = true;
@@ -45,6 +49,9 @@ async function doLogin(resume = false) {
 }
 $("btn-login").addEventListener("click", () => void doLogin());
 $("btn-open-login").addEventListener("click", () => void api.openExternal(challengeUrl));
+$("btn-copy-code").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("user-code").textContent ?? ""); toast("Código copiado."); } catch { toast("Não foi possível copiar; digite o código."); }
+});
 $("btn-cancel-login").addEventListener("click", () => void api.auth.cancel());
 $("btn-logout").addEventListener("click", async () => { await api.auth.logout(); show("login"); });
 

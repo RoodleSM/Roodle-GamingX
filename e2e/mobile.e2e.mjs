@@ -138,6 +138,8 @@ const clear = () => page.evaluate(() => (window.__server.received.length = 0));
 await page.waitForSelector("#view-login:not([hidden])");
 await page.tap("#btn-login");
 await page.waitForSelector("#challenge:not([hidden])", { timeout: 8000 }).catch(async (e) => { console.log("ERRORS", errors, await page.evaluate(() => window.__log), await page.textContent("#toast").catch(() => "")); throw e; });
+check("login abre o navegador sozinho com o código preenchido", (await page.evaluate(() => window.__log)).includes("open https://login.nvidia.com/device?user_code=ABCD-1234"));
+await shot("0-login.png");
 check("login mostra o código", (await page.textContent("#user-code")) === "ABCD-1234");
 // O Android pode recarregar o app enquanto o usuário aprova no navegador: o login tem que continuar.
 const preLog = await page.evaluate(() => window.__log);

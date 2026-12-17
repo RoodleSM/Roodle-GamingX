@@ -9,19 +9,27 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <section id="view-login" class="view center">
+  <section id="view-login" class="view center login">
+    <div class="logo" aria-hidden="true">▶</div>
     <h1>GFN Mobile</h1>
-    <p class="muted">Cliente não oficial para GeForce NOW. Use a sua própria conta.</p>
-    <button id="btn-login" class="primary">Entrar com a NVIDIA</button>
-    <div id="challenge" class="card" hidden>
-      <p>Abra a página e confirme o código:</p>
+    <p class="muted">Seus jogos da nuvem, no celular.<br />Cliente não oficial para GeForce NOW.</p>
+    <button id="btn-login" class="primary big">Entrar com a NVIDIA</button>
+    <div id="challenge" class="card wait" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <p><b>Aguardando você confirmar no navegador…</b></p>
+      <p class="muted small">Faça login e toque em confirmar. Depois volte para o app: ele entra sozinho.</p>
+      <button id="btn-open-login" class="primary">Abrir página de login</button>
+      <p class="muted small">Código:</p>
       <p id="user-code" class="code"></p>
-      <img id="qr" alt="QR code de login" width="180" height="180" />
       <div class="row">
-        <button id="btn-open-login">Abrir página de login</button>
+        <button id="btn-copy-code">Copiar código</button>
         <button id="btn-cancel-login">Cancelar</button>
       </div>
+      <details class="other"><summary>Entrar por outro aparelho</summary>
+        <img id="qr" alt="QR code de login" width="180" height="180" />
+      </details>
     </div>
+    <p class="muted small foot">Seu login fica guardado só neste aparelho, em armazenamento seguro.</p>
   </section>
 
   <section id="view-library" class="view" hidden>

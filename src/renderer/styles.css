@@ -100,3 +100,32 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .resume { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#1b2a10; border:1px solid var(--accent); border-radius:12px; padding:8px 12px; margin:0 0 10px; }
 .resume[hidden] { display:none; }
 .resume span { flex:1 1 200px; }
+
+.login { padding:calc(env(safe-area-inset-top) + 12px) 24px 12px; overflow:auto; }
+.login .logo { width:64px; height:64px; border-radius:18px; background:var(--accent); color:#0b1200; font-size:30px; display:grid; place-items:center; }
+.login h1 { margin:0; font-size:26px; }
+button.big { width:min(100%, 360px); min-height:52px; font-size:17px; border-radius:14px; }
+.login .card.wait { width:min(100%, 380px); }
+.login .card[hidden] { display:none; }
+.small { font-size:13px; margin:0; }
+.foot { margin-top:4px; }
+.spinner { width:28px; height:28px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--accent); animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+details.other { width:100%; } details.other summary { color:var(--muted, #8a93a0); font-size:13px; cursor:pointer; padding:6px; }
+details.other img { background:#fff; border-radius:8px; padding:6px; display:block; margin:8px auto 0; }
+@media (orientation:landscape) and (max-height:480px) { .login { gap:8px; } .login .logo { display:none; } }
+.login { justify-content:safe center; }
+/* Esperando a confirmação: só o que importa fica na tela (cabe em celular deitado). */
+.login:has(#challenge:not([hidden])) > :not(#challenge) { display:none; }
+@media (orientation:landscape) and (max-height:480px) {
+  .login .card.wait { width:min(100%, 640px); display:grid; grid-template-columns:1fr 1fr; column-gap:16px; row-gap:6px; align-items:center; text-align:center; padding:12px; }
+  .login .card.wait .spinner, .login .card.wait details { display:none; }
+  .login .card.wait .code { font-size:24px; }
+  .login .card.wait > p.muted.small:first-of-type { display:none; }
+  .login .card.wait > * { margin:0; }
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .login .card.wait > p.muted.small { display:none; }
+  .login .card.wait > p.muted.small:nth-of-type(2) { display:block; }
+  .login .card.wait > .row { grid-column:1 / -1; justify-content:center; }
+}
