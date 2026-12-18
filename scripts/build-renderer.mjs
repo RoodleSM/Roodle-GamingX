@@ -15,4 +15,4 @@ await build({
   define: { global: "globalThis" },
   logLevel: "info",
 });
-for (const f of ["index.html", "styles.css", "controller.webp"]) cpSync(`src/renderer/${f}`, `www/${f}`);
+for (const f of ["index.html", "styles.css", "controller.webp", "skypro.webp"]) cpSync(`src/renderer/${f}`, `www/${f}`);

@@ -113,7 +113,7 @@ button.big { width:min(100%, 360px); min-height:52px; font-size:17px; border-rad
 @keyframes spin { to { transform:rotate(360deg); } }
 details.other { width:100%; } details.other summary { color:var(--muted, #8a93a0); font-size:13px; cursor:pointer; padding:6px; }
 details.other img { background:#fff; border-radius:8px; padding:6px; display:block; margin:8px auto 0; }
-@media (orientation:landscape) and (max-height:480px) { .login { gap:8px; } .login .logo { display:none; } }
+@media (orientation:landscape) and (max-height:480px) { .login { gap:8px; } .login .logo, .login .logo-img { display:none; } }
 .login { justify-content:safe center; }
 /* Esperando a confirmação: só o que importa fica na tela (cabe em celular deitado). */
 .login:has(#challenge:not([hidden])) > :not(#challenge) { display:none; }
@@ -134,12 +134,15 @@ details.other img { background:#fff; border-radius:8px; padding:6px; display:blo
 /* app em tela cheia de verdade: o conteúdo vai até a borda e só os controles respeitam o recorte (notch) */
 #view-library { padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); padding-top:max(8px, env(safe-area-inset-top)); }
 
-/* ================= Interface Roodle Gaming (início/biblioteca/loja) ================= */
+/* ================= Interface SKYPRO (início/biblioteca/loja) ================= */
 #view-library { --u:1vh; padding:0; overflow:hidden; background:#050507; display:flex; flex-direction:column; }
 #view-library .bg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .top { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; height:15vh; flex:none;
   padding:3vh max(4.7vw, env(safe-area-inset-right)) 0 max(5vw, env(safe-area-inset-left)); gap:2vw; }
 .brand { display:flex; align-items:center; gap:2.2vw; height:8.2vh; flex:1 1 0; min-width:0; }
+.brand img { height:100%; width:auto; aspect-ratio:1; flex:none; border-radius:22%; box-shadow:0 0 1.4vh #e0203388; }
+.brand .wordmark { font-size:3.4vh; letter-spacing:.14em; font-weight:800; }
+.logo-img { width:14vh; height:14vh; border-radius:22%; box-shadow:0 0 3vh #e0203388; object-fit:cover; }
 .brand svg { height:100%; width:auto; aspect-ratio:1; flex:none; filter:drop-shadow(0 0 1.2vh #e0203366); }
 .brand .sep { width:1px; height:100%; background:#ffffff33; }
 .pill { display:flex; align-items:center; gap:.4vh; height:10vh; padding:.6vh; border-radius:99px; background:linear-gradient(#17151a,#0d0c10); border:1px solid #ffffff14; box-shadow:0 1.2vh 3vh #000a, inset 0 1px 0 #ffffff10; }

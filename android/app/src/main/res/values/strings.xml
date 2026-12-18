@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GFN Mobile</string>
-    <string name="title_activity_main">GFN Mobile</string>
+    <string name="app_name">SKYPRO</string>
+    <string name="title_activity_main">SKYPRO</string>
     <string name="package_name">dev.gfnclient.mobile</string>
     <string name="custom_url_scheme">dev.gfnclient.mobile</string>
 </resources>

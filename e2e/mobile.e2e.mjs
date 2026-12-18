@@ -16,7 +16,7 @@ await build({
   alias: { "node:events": require.resolve("events/"), events: require.resolve("events/") },
   inject: [path.join(root, "scripts/buffer-shim.mjs")], define: { global: "globalThis" }, logLevel: "error",
 });
-for (const f of ["index.html", "styles.css", "controller.webp"]) cpSync(path.join(root, "src/renderer", f), path.join(out, f));
+for (const f of ["index.html", "styles.css", "controller.webp", "skypro.webp"]) cpSync(path.join(root, "src/renderer", f), path.join(out, f));
 const url = "file://" + path.join(out, "index.html");
 
 const fakeNative = () => {

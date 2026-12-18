@@ -1,4 +1,4 @@
-# GFN Mobile
+# SKYPRO
 
 Cliente **Android** não oficial para o GeForce NOW (stream por WebRTC), feito com **Capacitor + TypeScript**.
 Baseado no protocolo estudado no [OpenNOW](https://github.com/OpenCloudGaming/OpenNOW) (MIT). Use a sua própria conta NVIDIA.
