@@ -144,8 +144,8 @@ test("prefs: valores inválidos voltam ao padrão e são limitados", () => {
   const m = new Map<string, string>();
   const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
-  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0, stretch: true });
-  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2, stretch: true });
+  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0, stretch: true, hints: true });
+  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2, stretch: true, hints: true });
   m.set("gfn.ui", "{");
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
 });

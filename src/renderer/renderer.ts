@@ -5,6 +5,8 @@ import type { StreamSettings } from "../engine/types.js";
 import { attachCapture } from "./capture.js";
 import { attachMobileControls, type MobileControls } from "./mobileControls.js";
 import { safeKV } from "../mobile/api.js";
+import { loadPrefs, savePrefs, DEFAULT_PREFS } from "./prefs.js";
+import { DEFAULT_SETTINGS } from "../engine/types.js";
 import { IpcSignaling } from "./ipcSignaling.js";
 import { cleanError, progressText } from "./progress.js";
 
@@ -59,18 +61,25 @@ $("btn-logout").addEventListener("click", async () => { $<HTMLDialogElement>("se
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSeq = 0;
 
+/** Imagem do jogo sem corte feio: capa vertical preenche; imagem larga fica inteira sobre um fundo desfocado da própria arte. */
+function artImage(box: HTMLElement, url: string) {
+  const img = document.createElement("img");
+  img.alt = ""; img.referrerPolicy = "no-referrer"; img.decoding = "async";
+  img.addEventListener("load", () => {
+    if (img.naturalWidth / Math.max(1, img.naturalHeight) > 1.1) { box.classList.add("wide"); box.style.setProperty("--art", `url("${url.replace(/["\\]/g, "")}")`); }
+  });
+  img.addEventListener("error", () => img.remove());
+  img.src = url;
+  box.append(img);
+}
+
 function tile(g: Game): HTMLElement {
   const b = document.createElement("button");
   b.className = "game";
   b.type = "button";
   const art = document.createElement("div");
   art.className = "art";
-  if (g.imageUrl) {
-    const img = document.createElement("img");
-    img.src = g.imageUrl; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
-    img.addEventListener("error", () => img.remove());
-    art.append(img);
-  }
+  if (g.imageUrl) artImage(art, g.imageUrl);
   const t = document.createElement("div"); t.className = "t"; t.textContent = g.title;
   const s = document.createElement("div"); s.className = "s"; s.textContent = g.store;
   b.append(art, t, s);
@@ -145,12 +154,7 @@ function pcard(g: Game, first: boolean, label: string): HTMLElement {
   b.type = "button";
   b.className = first ? "pcard first" : "pcard";
   b.setAttribute("aria-label", `${label}: ${g.title}`);
-  if (g.imageUrl) {
-    const img = document.createElement("img");
-    img.src = g.imageUrl; img.alt = ""; img.referrerPolicy = "no-referrer";
-    img.addEventListener("error", () => img.remove());
-    b.append(img);
-  }
+  if (g.imageUrl) artImage(b, g.imageUrl);
   const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = g.title;
   const go = document.createElement("div"); go.className = "go";
   go.innerHTML = `<div class="pl">${PLAY_ICON}<span></span></div><div class="trk"></div>`;
@@ -235,11 +239,35 @@ async function enterLibrary() { show("library"); void refreshRemote(); setPage(p
 // ---------- configurações ----------
 const dlg = $<HTMLDialogElement>("settings");
 const form = $<HTMLFormElement>("settings-form");
+const BITRATES = [10000, 20000, 35000, 50000, 75000, 100000, 150000];
+const uiVal = (id: string) => $<HTMLInputElement>(id);
+function fillBitrate(v: number) {
+  const sel = $<HTMLSelectElement>("set-bitrate");
+  const list = [...new Set([...BITRATES, v])].sort((x, y) => x - y);
+  sel.replaceChildren(...list.map((n) => { const o = document.createElement("option"); o.value = o.textContent = String(n); return o; }));
+  sel.value = String(v);
+}
+function showTab(k: string) {
+  dlg.querySelectorAll<HTMLElement>(".stab").forEach((t) => { const on = t.dataset.tab === k; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); });
+  dlg.querySelectorAll<HTMLElement>(".spane").forEach((p) => (p.hidden = p.dataset.pane !== k));
+}
+dlg.querySelectorAll<HTMLElement>(".stab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab!)));
+function fillUi(p: ReturnType<typeof loadPrefs>) {
+  uiVal("set-stretch").checked = p.stretch; uiVal("set-hints").checked = p.hints;
+  uiVal("set-pad").checked = p.pad; uiVal("set-trackpad").checked = p.trackpad;
+  uiVal("set-sens").value = String(p.sensitivity); uiVal("set-opacity").value = String(p.padOpacity);
+}
+function fillStream(s: StreamSettings) {
+  for (const k of ["resolution", "fps", "codec", "keyboardLayout"]) { const el = form.elements.namedItem(k) as HTMLSelectElement | null; if (el) el.value = String((s as any)[k]); }
+  fillBitrate(Number(s.maxBitrateKbps) || 50000);
+}
 $("btn-settings").addEventListener("click", async () => {
-  const s = await api.settings.get();
-  for (const [k, v] of Object.entries(s)) { const el = form.elements.namedItem(k) as HTMLInputElement | null; if (el && typeof v !== "boolean") el.value = String(v); }
+  fillStream(await api.settings.get());
+  fillUi(loadPrefs(safeKV()));
+  showTab("stream");
   dlg.showModal();
 });
+$("set-reset").addEventListener("click", () => { fillStream(DEFAULT_SETTINGS); fillUi(DEFAULT_PREFS); toast("Padrões restaurados. Toque em Salvar para aplicar."); });
 form.addEventListener("submit", async (e) => {
   const action = (e.submitter as HTMLButtonElement | null)?.value;
   if (action !== "ok") return;
@@ -249,6 +277,13 @@ form.addEventListener("submit", async (e) => {
     codec: d.get("codec") as StreamSettings["codec"], keyboardLayout: String(d.get("keyboardLayout")),
   };
   await api.settings.set(partial);
+  savePrefs(safeKV(), {
+    ...loadPrefs(safeKV()),
+    stretch: uiVal("set-stretch").checked, hints: uiVal("set-hints").checked,
+    pad: uiVal("set-pad").checked, trackpad: uiVal("set-trackpad").checked,
+    sensitivity: Math.min(4, Math.max(0.5, Number(uiVal("set-sens").value) || DEFAULT_PREFS.sensitivity)),
+    padOpacity: Math.min(1, Math.max(0.2, Number(uiVal("set-opacity").value) || DEFAULT_PREFS.padOpacity)),
+  });
 });
 
 // ---------- contas de jogos ----------
@@ -398,7 +433,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
         toggleMenu(false); confirm.hidden = !confirm.hidden;
       };
       hint.classList.remove("fade");
-      setTimeout(() => hint.classList.add("fade"), 6000);
+      setTimeout(() => hint.classList.add("fade"), controls?.prefs.hints === false ? 0 : 6000);
       video.focus();
     });
     stream.on("error", (e) => toast(`Erro no stream: ${e.message}`));

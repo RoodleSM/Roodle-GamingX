@@ -16,7 +16,7 @@ await build({
   alias: { "node:events": require.resolve("events/"), events: require.resolve("events/") },
   inject: [path.join(root, "scripts/buffer-shim.mjs")], define: { global: "globalThis" }, logLevel: "error",
 });
-for (const f of ["index.html", "styles.css"]) cpSync(path.join(root, "src/renderer", f), path.join(out, f));
+for (const f of ["index.html", "styles.css", "controller.webp"]) cpSync(path.join(root, "src/renderer", f), path.join(out, f));
 const url = "file://" + path.join(out, "index.html");
 
 const fakeNative = () => {
@@ -173,6 +173,10 @@ await shot("1b-mine.png");
 await page.tap("#nav-store");
 await page.waitForFunction(() => document.querySelectorAll(".game").length === 2);
 await page.tap("#btn-settings");
+await page.waitForSelector("#settings[open]");
+await shot("1d-settings.png");
+await page.tap('.stab[data-tab="about"]');
+check("configurações: aba Sobre mostra contas e sair", await page.isVisible("#btn-accounts") && await page.isVisible("#btn-logout"));
 await page.tap("#btn-accounts");
 await page.waitForFunction(() => document.querySelectorAll("#acc-list .acc").length === 2, null, { timeout: 8000 });
 const accTxt = () => page.textContent("#acc-list");
