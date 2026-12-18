@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, readFileSync, mkdirSync, rmSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const { build } = require("esbuild");
@@ -123,7 +123,7 @@ const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLoc
 const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, bypassCSP: true, deviceScaleFactor: 2 });
 // capas de jogos: imagem local no lugar do CDN (o teste não usa a rede)
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAAC+TcpiAAAAD0lEQVR4nGP4z8Dwn4EBAAYAAf8hgl4AAAAASUVORK5CYII=", "base64");
-await ctx.route(/steamstatic\.com/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+await ctx.route(/steamstatic\.com/, (r) => r.fulfill({ status: 200, contentType: "image/webp", body: process.env.SHOTS ? readFileSync(path.join(root, "src/renderer/controller.webp")) : PIXEL }));
 const page = await ctx.newPage();
 const shot = (n) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${n}` }) : undefined);
 const errors = [];
@@ -216,6 +216,8 @@ await page.waitForFunction(() => !document.getElementById("accounts").hasAttribu
 // ---- jogar
 await page.tap(".game");
 await page.waitForSelector("#view-launch:not([hidden])");
+await page.waitForTimeout(1000);
+await shot("3-launch.png");
 await page.waitForFunction(() => /fila/i.test(document.getElementById("launch-title").textContent), null, { timeout: 8000 }).then(() => check("progresso de fila", true), () => check("progresso de fila", false, "sem fila"));
 await page.waitForSelector("#view-stream:not([hidden])", { timeout: 25000 }).then(() => check("stream abriu (input pronto)", true), () => check("stream abriu (input pronto)", false, JSON.stringify(errors.slice(0, 3))));
 await page.waitForFunction(() => { const v = document.getElementById("video"); return v.videoWidth > 0 && v.readyState >= 2; }, null, { timeout: 15000 }).then(() => check("vídeo recebido e decodificado", true), () => check("vídeo recebido e decodificado", false));

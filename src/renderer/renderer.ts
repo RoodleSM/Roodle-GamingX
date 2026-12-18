@@ -502,6 +502,20 @@ async function viaStoreClient(err: unknown, title?: string): Promise<PreparedSes
   try { return await api.session.prepare(c.id, c.title); } catch (e) { throw new Error(`[Etapa 3: sessão da Steam, ID ${c.id}] ${cleanError(e)}`); }
 }
 
+/** Tela de carregamento: capa do jogo em destaque, fundo desfocado com a mesma arte e barra animada. */
+function prepareLaunchScreen(appId: string, title: string | undefined, imageUrl: string | undefined) {
+  const known = loadRecents().find((g) => g.id === appId);
+  const name = title ?? known?.title ?? "Seu jogo";
+  const art = imageUrl ?? known?.imageUrl;
+  $("lc-game").textContent = name;
+  $("lc-initial").textContent = art ? "" : name.trim().charAt(0).toUpperCase();
+  for (const id of ["lc-img", "lc-bg"]) {
+    const img = $<HTMLImageElement>(id);
+    img.onerror = () => { img.removeAttribute("src"); $("lc-initial").textContent = name.trim().charAt(0).toUpperCase(); };
+    if (art) img.src = art; else img.removeAttribute("src");
+  }
+}
+
 async function play(appId: string, title: string | undefined, imageUrl?: string, altId?: string) {
   if (playing) return;
   playing = true;
@@ -509,7 +523,8 @@ async function play(appId: string, title: string | undefined, imageUrl?: string,
   show("launch");
   backAction = () => void api.session.cancel();
   $("launch-title").textContent = "Conectando…";
-  $("launch-detail").textContent = title ?? "";
+  $("launch-detail").textContent = "";
+  prepareLaunchScreen(appId, title, imageUrl);
   let keep = false;
   try {
     let prepared: PreparedSession;
@@ -642,6 +657,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
 }
 
 // ---------- início ----------
+const bootAt = performance.now();
 (async () => {
   try {
     const { signedIn } = await api.auth.status();
@@ -652,4 +668,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
       if (await api.auth.hasPending()) void doLogin(true);
     }
   } catch (e) { show("login"); toast(cleanError(e)); }
+  // Abertura: some com um fade depois de um instante mínimo, para não piscar.
+  const boot = document.getElementById("boot");
+  setTimeout(() => { boot?.classList.add("out"); setTimeout(() => boot?.remove(), 450); }, Math.max(0, 900 - (performance.now() - bootAt)));
 })();

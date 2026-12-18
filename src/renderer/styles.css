@@ -217,7 +217,7 @@ dialog select, dialog input { background:#0c0b0e; }
 
 /* ---- arte dos jogos: sem cortes feios ---- */
 .wide { background:#0d0b10 var(--art) center/cover no-repeat; position:relative; overflow:hidden; }
-.wide::before { content:""; position:absolute; inset:0; background:inherit; filter:blur(2.2vh) brightness(.55); transform:scale(1.3); }
+.wide::before { content:""; position:absolute; inset:0; background:inherit; filter:blur(2.2vh) brightness(.8); transform:scale(1.3); }
 .wide > img { position:relative; object-fit:contain !important; }
 .pcard.wide > img { position:absolute; }
 .gridpage .grid { grid-template-columns:repeat(auto-fill, minmax(25vh, 1fr)); gap:2.6vh 2.4vh; align-content:start; }
@@ -322,3 +322,32 @@ dialog select, dialog input { background:#0c0b0e; }
 @media (max-aspect-ratio: 4/3) { .chips { display:none; } .gridbar h2 { font-size:4vh; } }
 .idctl { gap:1.4vh; } .idctl input { min-height:0; height:6.4vh; width:20vh; border-radius:1.8vh; background:#0b0a0d; font-size:2.5vh; padding:0 2vh; }
 .cat > svg { width:6vh !important; height:6vh !important; flex:none; }
+
+/* ================= Tela de abertura e de carregamento do jogo ================= */
+#boot { position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2.4vh; background:radial-gradient(120% 90% at 50% 40%, #3a0a12 0%, #0a0609 60%, #000 100%); transition:opacity .4s ease; }
+#boot.out { opacity:0; pointer-events:none; }
+#boot img { width:20vh; height:20vh; border-radius:22%; object-fit:cover; box-shadow:0 0 5vh #e0203388; animation:bootpulse 1.8s ease-in-out infinite; }
+#boot b { font-size:5vh; letter-spacing:.3em; padding-left:.3em; font-weight:800; }
+#boot .lc-bar { width:26vh; }
+@keyframes bootpulse { 0%,100% { transform:scale(1); box-shadow:0 0 4vh #e0203366; } 50% { transform:scale(1.05); box-shadow:0 0 7vh #e03348aa; } }
+.lc-bar { height:.7vh; min-height:4px; border-radius:99px; background:#ffffff1f; overflow:hidden; position:relative; }
+.lc-bar i { position:absolute; inset:0 auto 0 0; width:38%; border-radius:99px; background:linear-gradient(90deg, #e02033, #ff6a78); box-shadow:0 0 12px #e02033aa; animation:lcbar 1.4s cubic-bezier(.5,.1,.3,.9) infinite; }
+@keyframes lcbar { 0% { left:-40%; } 100% { left:102%; } }
+.launch { padding:0; overflow:hidden; background:#050507; }
+.lc-bg { position:absolute; inset:-6%; width:112%; height:112%; object-fit:cover; filter:blur(28px) saturate(1.3) brightness(.8); transform:scale(1.05); }
+.lc-bg:not([src]) { display:none; }
+.lc-shade { position:absolute; inset:0; background:linear-gradient(90deg, #050507d9 0%, #05050788 45%, #05050744 100%), radial-gradient(80% 90% at 15% 50%, #e0203330, transparent 70%); }
+.lc-body { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:5vw; padding:max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.lc-cover { flex:none; height:min(74vh, 70vw); aspect-ratio:3/4; border-radius:2.2vh; overflow:hidden; background:linear-gradient(145deg, #3a0f17, #130d12); box-shadow:0 2vh 6vh #000c, 0 0 0 1px #ffffff22, 0 0 5vh #e0203344; display:grid; place-items:center; animation:lcin .7s cubic-bezier(.2,.8,.2,1) both; }
+.lc-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.lc-cover img:not([src]) { display:none; }
+.lc-cover b { font-size:12vh; color:#ffffff55; }
+.lc-info { display:flex; flex-direction:column; gap:1.6vh; width:min(46vw, 56vh); text-align:left; animation:lcin .7s .1s cubic-bezier(.2,.8,.2,1) both; }
+.lc-kicker { letter-spacing:.22em; text-transform:uppercase; color:#ff6a78; font-weight:700; font-size:max(11px, 1.9vh); }
+.lc-info h1 { font-size:max(24px, 5.6vh); line-height:1.08; margin:0; text-shadow:0 .4vh 2vh #000a; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.lc-status { margin:1vh 0 0; font-size:max(15px, 2.7vh); font-weight:600; }
+.lc-detail { margin:0; color:var(--muted); min-height:1.4em; font-size:max(12px, 2.1vh); }
+.lc-cancel { align-self:flex-start; margin-top:1vh; border-radius:99px; padding:8px 26px; background:#ffffff14; border-color:#ffffff33; backdrop-filter:blur(6px); }
+@keyframes lcin { from { opacity:0; transform:translateY(2.4vh) scale(.98); } to { opacity:1; transform:none; } }
+@media (orientation:portrait) { .lc-body { flex-direction:column; justify-content:center; gap:3vh; } .lc-cover { height:42vh; } .lc-info { width:86vw; text-align:center; align-items:center; } .lc-cancel { align-self:center; } }
+@media (prefers-reduced-motion: reduce) { #boot img, .lc-bar i, .lc-cover, .lc-info { animation-duration:3s; } }
