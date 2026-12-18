@@ -153,6 +153,8 @@ export class AppController {
     return p;
   }
 
+  async storeClient(): Promise<{ id: string; title: string }> { return this.lib().storeClient("STEAM"); }
+
   async library(): Promise<Game[]> {
     return (await this.lib().library()).map((g) => ({ id: g.id, title: g.title, store: g.stores.length > 1 ? `${g.store} +${g.stores.length - 1}` : g.store, imageUrl: g.imageUrl }));
   }

@@ -176,3 +176,13 @@ test("controller.library: mostra '+N' quando o jogo existe em várias lojas", as
   const { lib } = rig({ gql: () => ({ data: { apps: { items: [{ title: "Portal 2", variants: [owned("1", "STEAM"), owned("2", "EPIC")] }], pageInfo: { hasNextPage: false } } } }) });
   assert.deepEqual(await ctl(lib, undefined).library(), [{ id: "1", title: "Portal 2", store: "STEAM +1", imageUrl: undefined }]);
 });
+
+test("cliente da loja: acha a variante STEAM disponível; erro mostra os filtros aceitos", async () => {
+  const ok = rig({ gql: () => ({ data: { apps: { items: [{ title: "Other", variants: [{ id: "5", appStore: "EPIC", gfn: { status: "AVAILABLE" } }] }, { title: "Steam", variants: [{ id: "77", appStore: "STEAM", gfn: { status: "AVAILABLE" } }] }] } } }) });
+  assert.deepEqual(await ok.lib.storeClient("STEAM"), { id: "77", title: "Steam" });
+  assert.deepEqual(ok.calls[1].body.variables.filters, { type: { equals: "PLATFORM_CLIENT" } });
+  const none = rig({ gql: () => ({ data: { apps: { items: [] } } }) });
+  await assert.rejects(none.lib.storeClient(), { code: "store_client_missing" });
+  const bad = rig({ gql: (q: string) => /__type/.test(q) ? { data: { __type: { inputFields: [{ name: "types" }, { name: "variants" }] } } } : { errors: [{ message: "bad filter" }] } });
+  await assert.rejects(bad.lib.storeClient(), (e: any) => e.code === "store_client_failed" && /types,variants/.test(e.message));
+});

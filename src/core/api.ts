@@ -33,7 +33,7 @@ export interface GfnApi {
   openExternal(url: string): Promise<void>;
   catalog: { list(query: string): Promise<Game[]> };
   /** Jogos que a conta possui nas lojas vinculadas (Steam, Epic, Ubisoft...). */
-  library: { list(): Promise<Game[]> };
+  library: { list(): Promise<Game[]>; storeClient(): Promise<{ id: string; title: string }> };
   accounts: {
     list(): Promise<AccountConnection[]>;
     /** Abre o login da loja no navegador e espera a NVIDIA confirmar o vínculo. */

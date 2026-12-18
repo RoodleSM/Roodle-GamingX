@@ -493,6 +493,14 @@ const offProgress = api.session.onProgress((p) => {
 });
 void offProgress;
 
+/** Jogo que a conta não possui: a GFN recusa (ENTITLEMENT). Como no OpenNOW, abre o cliente da Steam na nuvem para instalar/jogar por lá. */
+async function viaStoreClient(err: unknown, title?: string): Promise<PreparedSession> {
+  if (!/ENTITLEMENT|HTTP 403/i.test(cleanError(err))) throw err;
+  const c = await api.library.storeClient();
+  toast(`${title ?? "Este jogo"} não está na sua biblioteca. Abrindo a Steam na nuvem: procure e instale o jogo por lá.`);
+  return api.session.prepare(c.id, c.title);
+}
+
 async function play(appId: string, title: string | undefined, imageUrl?: string, altId?: string) {
   if (playing) return;
   playing = true;
@@ -506,8 +514,9 @@ async function play(appId: string, title: string | undefined, imageUrl?: string,
     let prepared: PreparedSession;
     try { prepared = await api.session.prepare(appId, title); } catch (e) {
       // ID de catálogo recusado (ENTITLEMENT): tenta o ID alternativo (Steam) antes de desistir.
-      if (altId && /ENTITLEMENT|HTTP 403/i.test(cleanError(e))) prepared = await api.session.prepare(altId, title);
-      else throw e;
+      if (altId && /ENTITLEMENT|HTTP 403/i.test(cleanError(e))) {
+        try { prepared = await api.session.prepare(altId, title); } catch (e2) { prepared = await viaStoreClient(e2, title); }
+      } else prepared = await viaStoreClient(e, title);
     }
     const settings = await api.settings.get();
     keep = (await runStream(prepared, settings)) === "dropped";

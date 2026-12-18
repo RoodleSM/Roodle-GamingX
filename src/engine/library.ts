@@ -149,6 +149,33 @@ export class GfnLibrary {
     return games.slice(0, maxGames);
   }
 
+  // ---- cliente da loja (Steam na nuvem): é como o OpenNOW inicia jogos que a conta ainda não possui
+  async storeClient(store = "STEAM"): Promise<{ id: string; title: string }> {
+    const vpcId = await this.vpcId();
+    const query = `query GetStoreClients($vpcId: String!, $locale: String!, $filters: AppFilterFields!) {
+      apps(vpcId: $vpcId, language: $locale, first: 50, filters: $filters) {
+        items { id title variants { id appStore gfn { status } } }
+      }
+    }`;
+    try {
+      const data = await this.gql(query, { vpcId, locale: "en_US", filters: { type: { equals: "PLATFORM_CLIENT" } } });
+      for (const item of data.apps?.items ?? []) {
+        const v = (item?.variants ?? []).find((x: any) => normalizeStore(x?.appStore) === store && typeof x.id === "string" && /^\d{1,12}$/.test(x.id) && (!x.gfn?.status || x.gfn.status === "AVAILABLE"));
+        if (v) return { id: v.id, title: String(item.title ?? store) };
+      }
+      throw bad(`A GFN não devolveu o cliente ${store} para esta conta`, "store_client_missing");
+    } catch (e) {
+      if ((e as EngineError).code === "auth_required" || (e as EngineError).code === "store_client_missing") throw e;
+      // diagnóstico: mostra quais campos o filtro aceita, para ajustar a consulta
+      let hint = "";
+      try {
+        const t = await this.gql(`{ __type(name: "AppFilterFields") { inputFields { name } } }`);
+        hint = ` [filtros: ${(t.__type?.inputFields ?? []).map((f: any) => f.name).join(",").slice(0, 140)}]`;
+      } catch { /* sem introspecção */ }
+      throw bad(`${(e as Error).message}${hint}`.slice(0, 300), "store_client_failed");
+    }
+  }
+
   // ---- contas (Steam/Epic/Ubisoft/GOG/Xbox/Battle.net)
   private async definitions(): Promise<any[]> {
     if (this.defs && this.now() - this.defs.at < 10 * 60_000) return this.defs.value;

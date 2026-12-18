@@ -64,7 +64,7 @@ export function createMobileApi(native: GfnNativePlugin, kv: KV = safeKV()): Mob
     },
     openExternal: async (url) => { if (isAllowedExternal(url)) await native.openExternal({ url }); },
     catalog: { list: (q) => c.catalog(q) },
-    library: { list: () => c.library() },
+    library: { list: () => c.library(), storeClient: () => c.storeClient() },
     accounts: {
       list: () => c.accounts(),
       link: (p) => c.linkAccount(p),
