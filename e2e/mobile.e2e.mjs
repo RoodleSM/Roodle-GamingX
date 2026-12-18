@@ -73,7 +73,9 @@ const fakeNative = () => {
         if (q.includes("userAccount")) return json(200, { data: { userAccount: { subscriptions: [], storesData: [
           { store: "STEAM", accountLinkingData: { userDisplayName: "viena", expiresIn: "-1", accountSyncingData: { totalNumberOfSyncedGfnGames: 2, syncState: "SYNC_SUCCESS", syncDate: acct.steamDate } } },
           ...(acct.epic ? [{ store: "EPIC", accountLinkingData: { userDisplayName: "epicuser", expiresIn: "-1" } }] : [])] } } });
-        return json(200, { data: { apps: { items: [{ title: "Hades", variants: [{ id: "900", appStore: "STEAM", gfn: { library: { status: "MANUAL", selected: true } } }, { id: "901", appStore: "EPIC", gfn: { library: { status: "MANUAL" } } }] }], pageInfo: { hasNextPage: false } } } });
+        if (localStorage.getItem("__emptyLib")) return json(200, { data: { apps: { items: [], pageInfo: { hasNextPage: false } } } });
+        return json(200, { data: { apps: { items: [{ title: "Hades", variants: [{ id: "900", appStore: "STEAM", gfn: { library: { status: "MANUAL", selected: true } } }, { id: "901", appStore: "EPIC", gfn: { library: { status: "MANUAL" } } }] },
+          ...["Celeste", "Hollow Knight", "Dead Cells", "Stardew Valley", "Control", "Cyberpunk 2077"].map((title, i) => ({ title, variants: [{ id: String(910 + i), appStore: "STEAM", gfn: { library: { status: "MANUAL" } } }] }))], pageInfo: { hasNextPage: false } } } });
       }
       if (u.host === "als.geforcenow.com") {
         if (u.pathname.endsWith("/login_url")) return json(200, { login_url: "https://epic.example/login" });
@@ -156,8 +158,13 @@ check("tokens foram para o cofre nativo e NÃO para o localStorage", lg.vault.le
 
 // ---- início (Continue jogando / descobertas) e loja
 await page.waitForSelector(".pcard", { timeout: 8000 });
-check("início mostra 'Continue jogando' com cartões e as descobertas", (await page.locator(".pcard").count()) >= 2 && (await page.locator(".tile").count()) === 3 && !!(await page.locator("#hero").count()));
+check("início mostra as descobertas", (await page.locator(".tile").count()) === 3 && !!(await page.locator("#hero").count()));
+const homeNames = () => page.$$eval("#recent .pcard", (els) => els.map((e) => e.getAttribute("aria-label").split(": ").slice(1).join(": ")));
+const libNames = ["Hades", "Celeste", "Hollow Knight", "Dead Cells", "Stardew Valley", "Control", "Cyberpunk 2077"];
+check("Continue jogando: no máximo 5 cartões, todos da biblioteca (7 jogos na conta)", (await homeNames()).length === 5 && (await homeNames()).every((n) => libNames.includes(n)), JSON.stringify(await homeNames()));
+check("Continue jogando: cartões centralizados", await page.evaluate(() => { const box = document.getElementById("recent").getBoundingClientRect(), c = [...document.querySelectorAll("#recent .pcard")], l = c[0].getBoundingClientRect().left - box.left, r = box.right - c.at(-1).getBoundingClientRect().right; return Math.abs(l - r) < 12; }));
 check("primeiro cartão tem destaque e botão Continuar/Jogar", /Jogar|Continuar/.test(await page.textContent(".pcard.first .go")));
+await page.waitForSelector("#boot", { state: "detached", timeout: 8000 }).then(() => check("tela de abertura some sozinha depois do carregamento", true), () => check("tela de abertura some sozinha depois do carregamento", false));
 await shot("1a-home.png");
 await page.tap("#nav-store");
 await page.waitForSelector("#row-news .game");
@@ -346,6 +353,17 @@ await page.tap("#btn-exit-yes");
 await page.waitForSelector("#view-library:not([hidden])", { timeout: 10000 });
 const end = await page.evaluate(() => window.__log);
 check("sair apaga a sessão (DELETE), fecha o WebSocket e desliga o imersivo", end.some((l) => l.startsWith("http DELETE") && l.includes("/v2/session/sess-1")) && end.includes("wsClose") && end.at(-1) !== "immersive true" && end.includes("immersive false"));
+await page.tap("#nav-home");
+await page.waitForSelector("#recent .pcard");
+check("jogo da loja (fora da biblioteca) não entra em Continue jogando, mesmo depois de jogado", (await homeNames()).length === 5 && (await homeNames()).every((n) => libNames.includes(n)), JSON.stringify(await homeNames()));
+// ---- biblioteca vazia: o início explica como sincronizar (e não mostra jogos da loja)
+await page.evaluate(() => localStorage.setItem("__emptyLib", "1"));
+await page.reload();
+await page.waitForSelector("#boot", { state: "detached", timeout: 8000 });
+await page.waitForSelector("#recent .recent-hint", { timeout: 8000 }).then(() => check("biblioteca vazia: início mostra a orientação para vincular contas", true), () => check("biblioteca vazia: início mostra a orientação para vincular contas", false));
+check("biblioteca vazia: nenhum cartão de jogo", (await page.locator("#recent .pcard").count()) === 0 && /vazia/.test(await page.textContent("#recent")));
+await shot("1e-home-empty.png");
+await page.evaluate(() => localStorage.removeItem("__emptyLib"));
 check("sem erros de página/console", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 rmSync(out, { recursive: true, force: true });

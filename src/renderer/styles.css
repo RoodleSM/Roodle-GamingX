@@ -379,3 +379,11 @@ dialog select, dialog input { background:#0c0b0e; }
 @keyframes lcin { from { opacity:0; transform:translateY(2.4vh) scale(.98); } to { opacity:1; transform:none; } }
 @media (orientation:portrait) { .lc-body { flex-direction:column; justify-content:center; gap:3vh; } .lc-cover { height:42vh; } .lc-info { width:86vw; text-align:center; align-items:center; } .lc-cancel { align-self:center; } }
 @media (prefers-reduced-motion: reduce) { #boot img, .lc-bar i, .lc-cover, .lc-info { animation-duration:3s; } }
+
+/* "Continue jogando": cartões centralizados (a margem automática mantém a rolagem se não couberem) */
+.recent > :first-child { margin-left:auto; }
+.recent > :last-child { margin-right:auto; }
+.recent-hint { display:flex; align-items:center; gap:2vh; flex-wrap:wrap; justify-content:center; text-align:center; max-width:80vw; padding:3vh 4vh; border-radius:2.4vh; background:#ffffff0d; border:1px dashed #ffffff33; color:var(--muted); }
+.recent-hint p { margin:0; font-size:max(13px, 2.2vh); }
+.pcard.first.noart { background:linear-gradient(160deg,#3a0f17,#130d12); }
+.pcard.first.noart .nm { display:flex; position:absolute; inset:0 0 10vh 0; align-items:center; justify-content:center; text-align:center; padding:2vh; background:none; font-size:2.8vh; }

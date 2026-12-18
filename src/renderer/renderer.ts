@@ -283,7 +283,7 @@ function pcard(g: Game, first: boolean, label: string): HTMLElement {
   b.type = "button";
   b.className = first ? "pcard first" : "pcard";
   b.setAttribute("aria-label", `${label}: ${g.title}`);
-  if (g.imageUrl) artImage(b, g.imageUrl);
+  if (g.imageUrl) artImage(b, g.imageUrl, () => b.classList.add("noart")); else b.classList.add("noart");
   const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = g.title;
   const go = document.createElement("div"); go.className = "go";
   go.innerHTML = `<div class="pl">${PLAY_ICON}<span></span></div><div class="trk"></div>`;
@@ -292,23 +292,37 @@ function pcard(g: Game, first: boolean, label: string): HTMLElement {
   b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl, g.altId));
   return b;
 }
+const HOME_MAX = 5;
 let homeSeq = 0;
+function homeHint(text: string, action?: [string, () => void]): HTMLElement {
+  const d = document.createElement("div"); d.className = "recent-hint";
+  const p = document.createElement("p"); p.textContent = text; d.append(p);
+  if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "mini"; b.textContent = action[0]; b.addEventListener("click", action[1]); d.append(b); }
+  return d;
+}
+/** "Continue jogando": só jogos da sua biblioteca, no máximo 5 — os que você jogou aqui primeiro, depois os mais recentes da conta. */
+function homeItems(library: Game[]): { items: Game[]; played: number } {
+  const order = new Map(loadRecents().map((g, i) => [g.id, i] as const));
+  const played = library.filter((g) => order.has(g.id)).sort((x, y) => order.get(x.id)! - order.get(y.id)!);
+  const rest = library.filter((g) => !order.has(g.id));
+  const items = [...played, ...rest].slice(0, HOME_MAX);
+  return { items, played: Math.min(played.length, items.length) };
+}
 async function renderHome() {
   const seq = ++homeSeq;
   const box = $("recent");
-  const recents = loadRecents();
-  const draw = (items: Game[], nRecent: number) => {
+  const draw = (library: Game[]) => {
     if (seq !== homeSeq) return;
-    box.replaceChildren(...items.slice(0, 10).map((g, i) => pcard(g, i === 0, i < nRecent ? "Continuar" : "Jogar")));
+    const { items, played } = homeItems(library);
+    if (!items.length) {
+      box.replaceChildren(homeHint("Sua biblioteca está vazia. Vincule suas lojas (Steam, Epic, Ubisoft…) e sincronize para os seus jogos aparecerem aqui.", ["Vincular contas", () => $("btn-accounts").click()]));
+      return;
+    }
+    box.replaceChildren(...items.map((g, i) => pcard(g, i === 0, i < played ? "Continuar" : "Jogar")));
   };
-  draw(recents, recents.length);
-  if (recents.length >= 5) return;
-  // Completa com a sua biblioteca (mais jogados recentemente primeiro) e, se vazia, com o catálogo.
-  const seen = new Set(recents.map((g) => g.id));
-  const extra: Game[] = [];
-  try { mineCache ??= await api.library.list(); extra.push(...mineCache); } catch { /* sem biblioteca */ }
-  if (extra.length + recents.length < 5) { try { extra.push(...(await api.catalog.list(""))); } catch { /* sem catálogo */ } }
-  draw([...recents, ...extra.filter((g) => !seen.has(g.id) && (seen.add(g.id), true))], recents.length);
+  if (mineCache) draw(mineCache); else box.replaceChildren(homeHint("Carregando a sua biblioteca…"));
+  try { mineCache ??= await api.library.list(); draw(mineCache); }
+  catch (e) { if (seq === homeSeq && !mineCache) box.replaceChildren(homeHint(`Não foi possível carregar a sua biblioteca: ${cleanError(e)}`, ["Tentar de novo", () => void renderHome()])); }
 }
 $("hero").addEventListener("click", () => setPage("store"));
 $("tile-cloud").addEventListener("click", () => setPage("store"));
