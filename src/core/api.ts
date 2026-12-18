@@ -2,7 +2,11 @@ import type { StreamSettings } from "../engine/types.js";
 import type { AccountConnection, SyncPhase } from "../engine/library.js";
 export type { AccountConnection, SyncPhase };
 
-export interface Game { id: string; title: string; store: string; imageUrl?: string }
+export interface Game {
+  id: string; title: string; store: string; imageUrl?: string;
+  /** Só no catálogo da loja. */
+  genres?: string[]; free?: boolean; optimized?: boolean; order?: number;
+}
 export interface Challenge { userCode: string; verificationUri: string; verificationUriComplete: string; expiresAt: number }
 export interface Progress { phase: string; queuePosition?: number; seatSetupStep?: number }
 export interface PreparedSession {

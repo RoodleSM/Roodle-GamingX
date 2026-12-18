@@ -27,7 +27,7 @@ const fakeNative = () => {
   const acct = (window.__acct = { epic: false, steamDate: "2026-12-01", syncs: 0, unlinked: 0 });
   const server = (window.__server = { pc: null, received: [], wsId: null, open: null });
   let tokenPolls = 0, sessionPolls = 0;
-  const games = [{ id: 620, title: "Portal 2", status: "AVAILABLE", store: "Steam" }, { id: 730, title: "Counter-Strike 2", status: "AVAILABLE", store: "Steam" }];
+  const games = [{ id: 620, title: "Portal 2", status: "AVAILABLE", store: "Steam", steamUrl: "https://store.steampowered.com/app/620/", genres: ["Puzzle", "Adventure"], isFullyOptimized: true }, { id: 730, title: "Counter-Strike 2", status: "AVAILABLE", store: "Steam", steamUrl: "https://store.steampowered.com/app/730/", genres: ["Action", "Free to Play", "Multiplayer"] }];
   const json = (status, body) => ({ status, headers: {}, body: JSON.stringify(body) });
   const wsPush = (obj) => listeners.wsMessage.forEach((cb) => cb({ id: server.wsId, text: JSON.stringify(obj) }));
 
@@ -121,6 +121,9 @@ const results = [];
 const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? "ok" : "FAIL"} - ${name}${extra ? " (" + extra + ")" : ""}`); };
 const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required", "--use-gl=swiftshader"] });
 const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, bypassCSP: true, deviceScaleFactor: 2 });
+// capas de jogos: imagem local no lugar do CDN (o teste não usa a rede)
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAAC+TcpiAAAAD0lEQVR4nGP4z8Dwn4EBAAYAAf8hgl4AAAAASUVORK5CYII=", "base64");
+await ctx.route(/steamstatic\.com/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
 const page = await ctx.newPage();
 const shot = (n) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${n}` }) : undefined);
 const errors = [];
@@ -157,21 +160,36 @@ check("início mostra 'Continue jogando' com cartões e as descobertas", (await 
 check("primeiro cartão tem destaque e botão Continuar/Jogar", /Jogar|Continuar/.test(await page.textContent(".pcard.first .go")));
 await shot("1a-home.png");
 await page.tap("#nav-store");
-await page.waitForSelector(".game");
-check("catálogo renderizado", (await page.locator(".game").count()) === 2);
+await page.waitForSelector("#row-news .game");
+check("loja: seções Em destaque / Categorias / Novidades", (await page.locator("#row-news .game").count()) === 2 && (await page.locator("#row-cats .cat").count()) === 8 && (await page.locator("#row-featured .game").count()) >= 1);
+check("loja: selos Grátis e Pago nos cartões", /Grátis/.test(await page.textContent("#row-news")) && /Pago/.test(await page.textContent("#row-news")));
+await shot("1-store.png");
+await page.tap('.chip[data-f="free"]');
+await page.waitForFunction(() => document.querySelectorAll("#grid .game").length === 1);
+check("filtro Grátis mostra só o jogo gratuito", (await page.textContent("#grid .game .t")) === "Counter-Strike 2");
+await page.tap('.chip[data-f="paid"]');
+await page.waitForFunction(() => document.querySelectorAll("#grid .game").length === 1 && document.querySelector("#grid .game .t").textContent === "Portal 2");
+check("filtro Pagos mostra só o jogo pago", true);
+await page.tap("#results-back");
+await page.waitForSelector("#row-news .game");
+await page.tap("#row-cats .cat:nth-child(5)");
+await page.waitForFunction(() => document.querySelectorAll("#grid .game").length === 1 && document.querySelector("#grid .game .t").textContent === "Counter-Strike 2");
+check("categoria Multiplayer filtra por gênero", true);
+await page.tap("#results-back");
+await page.waitForSelector("#row-news .game");
 await page.fill("#search", "portal");
-await page.waitForFunction(() => document.querySelectorAll(".game").length === 1);
-check("busca filtra", (await page.textContent(".game .t")) === "Portal 2");
+await page.waitForFunction(() => document.querySelectorAll("#grid .game").length === 1 && document.querySelector("#grid .game .t").textContent === "Portal 2", null, { timeout: 8000 }).catch(async () => console.log("DBG", await page.evaluate(() => ({ g: document.querySelectorAll("#grid .game").length, v: document.getElementById("search").value, r: document.getElementById("results").hidden, s: document.getElementById("store-sections").hidden }))));
+check("busca filtra", (await page.textContent("#grid .game .t")) === "Portal 2");
 await shot("1-library.png");
 
 // ---- minha biblioteca + contas de jogos
 await page.fill("#search", "");
 await page.tap("#nav-lib");
-await page.waitForFunction(() => document.querySelector(".game .t")?.textContent === "Hades", null, { timeout: 8000 }).then(() => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", true), () => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", false));
-check("loja mostra +1 (várias lojas)", /\+1/.test(await page.textContent(".game")));
+await page.waitForFunction(() => document.querySelector("#grid .game .t")?.textContent === "Hades", null, { timeout: 8000 }).then(() => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", true), () => check("aba Minha biblioteca lista jogos sincronizados (Steam +1)", false));
+check("loja mostra +1 (várias lojas)", /\+1/.test(await page.textContent("#grid .game")));
 await shot("1b-mine.png");
 await page.tap("#nav-store");
-await page.waitForFunction(() => document.querySelectorAll(".game").length === 2);
+await page.waitForSelector("#row-news .game");
 await page.tap("#btn-settings");
 await page.waitForSelector("#settings[open]");
 await shot("1d-settings.png");

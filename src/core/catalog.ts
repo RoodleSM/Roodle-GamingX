@@ -14,10 +14,16 @@ export function mapPublicGame(item: any): (Game & { searchText: string }) | unde
   const id = steamId ?? sourceId;
   const publisher = typeof item.publisher === "string" ? item.publisher : "";
   const store = (typeof item.store === "string" && item.store.trim()) || (/ncsoft/i.test(publisher) ? "NCSoft" : "Unknown");
+  const genres = Array.isArray(item.genres) ? item.genres.filter((g: unknown): g is string => typeof g === "string").slice(0, 12) : [];
+  const orderRaw = Number(steamId ?? item.id);
   return {
+    genres,
+    free: item.isFreeToPlay === true || genres.some((g: string) => /free/i.test(g)),
+    optimized: item.isFullyOptimized === true ? true : undefined,
+    order: Number.isFinite(orderRaw) ? orderRaw : 0,
     id, title, store,
     imageUrl: steamId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/library_600x900_2x.jpg` : undefined,
-    searchText: `${title} ${store} ${publisher}`.toLowerCase(),
+    searchText: `${title} ${store} ${publisher} ${genres.join(" ")}`.toLowerCase(),
   };
 }
 
@@ -25,7 +31,7 @@ export class Catalog {
   private cache?: (Game & { searchText: string })[];
   constructor(private fetchFn: FetchLike = globalThis.fetch as unknown as FetchLike, private url = PUBLIC_CATALOG_URL) {}
 
-  async list(query: string, limit = 240): Promise<Game[]> {
+  async list(query: string, limit = 6000): Promise<Game[]> {
     if (!this.cache) {
       const res = await this.fetchFn(this.url, { headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(`Catalog fetch failed (HTTP ${res.status})`);

@@ -268,3 +268,54 @@ dialog select, dialog input { background:#0c0b0e; }
 .sd-foot .ghost { background:#141217; border:1px solid #ffffff14; }
 .sd-foot .save { background:linear-gradient(#f0283c,#b3101f); border:0; font-weight:700; padding:0 5vh; box-shadow:0 .8vh 2.4vh #e0203355; }
 .hero .pad { height:27vh; right:-1.5vh; bottom:-4vh; max-width:45%; }
+
+/* ================= Loja ================= */
+.gridpage { overflow:hidden; display:flex; flex-direction:column; padding-top:0; }
+.gridbar { display:flex; align-items:center; gap:2.4vh; flex:none; padding:0 0 1.6vh; flex-wrap:nowrap; }
+.gridbar h2 { font-size:5.6vh; font-weight:500; margin:0 1vh 0 0; letter-spacing:.01em; }
+.gridbar .search { flex:1; min-width:0; display:flex; align-items:center; gap:1.8vh; height:8vh; padding:0 2.6vh; border-radius:99px; background:linear-gradient(#17151a,#0d0c10); border:1px solid #ffffff1a; box-shadow:inset 0 1px 0 #ffffff0d; color:var(--muted); }
+.gridbar .search svg { width:3.6vh; height:3.6vh; flex:none; color:#fff; }
+.gridbar #search { flex:1; min-width:0; min-height:0; height:100%; border:0; background:transparent; padding:0; font-size:2.7vh; color:#fff; outline:0; width:auto; border-radius:0; }
+.gridbar #search::placeholder { color:var(--muted); }
+.chips { display:flex; gap:1.2vh; flex:none; }
+.chip { min-height:0; height:8vh; padding:0 3vh; border-radius:2vh; background:linear-gradient(#17151a,#0d0c10); border:1px solid #ffffff14; color:#fff; font-size:2.5vh; white-space:nowrap; }
+.chip.on { background:linear-gradient(#3a0d14,#1a0a0e); border-color:#e02033; box-shadow:0 0 2.4vh #e0203344, inset 0 0 0 1px #e0203366; }
+.store-scroll { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:0 0 4vh; scrollbar-width:none; }
+.store-scroll::-webkit-scrollbar { display:none; }
+.sh { display:flex; align-items:center; gap:1.6vh; margin:1.8vh 0 1.8vh; font-size:3.8vh; font-weight:500; }
+.sh i { width:.8vh; height:4vh; border-radius:9px; background:#e02033; flex:none; }
+.sh span { flex:1; }
+.more2 { min-height:0; height:6vh; padding:0 2.4vh; border-radius:99px; background:#ffffff0f; border:0; color:#ffffffcc; font-size:2.3vh; display:inline-flex; align-items:center; gap:.8vh; }
+.more2 svg { width:2.2vh; height:2.2vh; }
+.hrow { display:flex; gap:2.4vh; overflow-x:auto; padding:1vh 1vh 1.6vh .4vh; margin:-1vh -1vh 0 -.4vh; scrollbar-width:none; scroll-snap-type:x proximity; }
+.hrow::-webkit-scrollbar { display:none; }
+.hrow .game { flex:none; width:25vh; scroll-snap-align:start; }
+.cats { display:flex; gap:2.2vh; overflow-x:auto; scrollbar-width:none; padding:.6vh 1vh 1vh .4vh; margin-left:-.4vh; }
+.cats::-webkit-scrollbar { display:none; }
+.cat { flex:1 0 20vh; min-height:0; height:12vh; border-radius:2vh; background:linear-gradient(#1c1a20,#101014); border:1px solid #ffffff1a; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6vh; font-size:2.4vh; font-weight:500; box-shadow:0 1vh 2.4vh #0009; }
+.cat svg { width:5vh; height:5vh; color:#e8e2e6; }
+.cat:active { filter:brightness(1.25); } .cat:focus-visible { outline:.45vh solid #fff; outline-offset:.3vh; }
+.cat small { color:var(--muted); font-size:2vh; }
+.catgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(22vh, 1fr)); gap:2vh; }
+.catgrid .cat { flex:none; height:11vh; }
+.back { min-height:0; width:6vh; height:6vh; padding:0; border-radius:50%; background:#ffffff14; border:0; font-size:4vh; line-height:1; color:#fff; flex:none; }
+.gmore { display:block; margin:3vh auto 0; min-height:0; height:7vh; padding:0 6vh; border-radius:99px; background:#ffffff14; border:0; color:#fff; font-size:2.5vh; }
+
+/* cartão de jogo: arte inteira + selo (igual à loja de referência) */
+.game { position:relative; display:block; padding:0; background:transparent; border:0; border-radius:2.2vh; overflow:visible; min-height:0; text-align:left; }
+.game .art { display:block; aspect-ratio:3/4; width:100%; border-radius:2.2vh; overflow:hidden; background:#15131a; border:1px solid #ffffff22; box-shadow:0 1.4vh 3vh #000a; position:relative; transition:transform .15s, border-color .15s, box-shadow .15s; }
+.game .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; }
+.game:hover .art, .game:focus-visible .art { border-color:#fff; box-shadow:0 0 2.6vh #ffffff55, 0 1.4vh 3vh #000a; }
+.game:active .art { transform:scale(.97); }
+.game:focus-visible { outline:0; }
+.game .t { position:absolute; left:1.4vh; right:1.4vh; top:50%; transform:translateY(-50%); padding:0; text-align:center; font-size:2.6vh; font-weight:700; line-height:1.2; display:none; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; pointer-events:none; }
+.game.noart .t { display:-webkit-box; }
+.game .s { display:none; }
+.badge { position:absolute; left:1.2vh; bottom:1.2vh; display:inline-flex; align-items:center; gap:.9vh; padding:.7vh 1.5vh .7vh 1.2vh; border-radius:99px; background:#0a0a0dcc; backdrop-filter:blur(.8vh); font-size:2.3vh; font-weight:500; color:#fff; max-width:calc(100% - 2.4vh); pointer-events:none; }
+.badge svg { width:3.2vh; height:3.2vh; flex:none; }
+.badge span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gridpage .grid { overflow:visible; flex:none; padding:.6vh .6vh 1vh; grid-template-columns:repeat(auto-fill, minmax(25vh, 1fr)); gap:2.6vh 2.4vh; align-content:start; }
+#results .muted { padding:0 0 1.4vh; font-size:2.3vh; }
+@media (max-aspect-ratio: 4/3) { .chips { display:none; } .gridbar h2 { font-size:4vh; } }
+.idctl { gap:1.4vh; } .idctl input { min-height:0; height:6.4vh; width:20vh; border-radius:1.8vh; background:#0b0a0d; font-size:2.5vh; padding:0 2vh; }
+.cat > svg { width:6vh !important; height:6vh !important; flex:none; }
