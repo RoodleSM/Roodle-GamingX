@@ -670,5 +670,5 @@ const bootAt = performance.now();
   } catch (e) { show("login"); toast(cleanError(e)); }
   // Abertura: some com um fade depois de um instante mínimo, para não piscar.
   const boot = document.getElementById("boot");
-  setTimeout(() => { boot?.classList.add("out"); setTimeout(() => boot?.remove(), 450); }, Math.max(0, 900 - (performance.now() - bootAt)));
+  setTimeout(() => { boot?.classList.add("out"); setTimeout(() => boot?.remove(), 600); }, Math.max(0, 2200 - (performance.now() - bootAt)));
 })();
