@@ -11,7 +11,10 @@ export function mapPublicGame(item: any): (Game & { searchText: string }) | unde
   const sourceId = typeof item.id === "string" ? item.id : Number.isInteger(item.id) ? String(item.id) : title;
   const steamTail = typeof item.steamUrl === "string" ? item.steamUrl.split("/app/")[1]?.split("/")[0] : undefined;
   const steamId = steamTail && /^\d+$/.test(steamTail) ? steamTail : undefined;
-  const id = steamId ?? sourceId;
+  // ID de lançamento = ID numérico do catálogo da GFN; o da Steam fica de reserva (e para a imagem).
+  const gfnId = /^\d{1,12}$/.test(sourceId) ? sourceId : undefined;
+  const id = gfnId ?? steamId ?? sourceId;
+  const altId = steamId && steamId !== id ? steamId : undefined;
   const publisher = typeof item.publisher === "string" ? item.publisher : "";
   const store = (typeof item.store === "string" && item.store.trim()) || (/ncsoft/i.test(publisher) ? "NCSoft" : "Unknown");
   const genres = Array.isArray(item.genres) ? item.genres.filter((g: unknown): g is string => typeof g === "string").slice(0, 12) : [];
@@ -21,7 +24,7 @@ export function mapPublicGame(item: any): (Game & { searchText: string }) | unde
     free: item.isFreeToPlay === true || genres.some((g: string) => /free/i.test(g)),
     optimized: item.isFullyOptimized === true ? true : undefined,
     order: Number.isFinite(orderRaw) ? orderRaw : 0,
-    id, title, store,
+    id, altId, title, store,
     imageUrl: steamId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/library_600x900_2x.jpg` : undefined,
     searchText: `${title} ${store} ${publisher} ${genres.join(" ")}`.toLowerCase(),
   };

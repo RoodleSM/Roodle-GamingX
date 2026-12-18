@@ -83,7 +83,11 @@ test("catálogo: só AVAILABLE, id da Steam, busca e ordenação", async () => {
   assert.equal(mapPublicGame({ title: "X", status: "MAINTENANCE" }), undefined);
   assert.equal(mapPublicGame({ title: " ", status: "AVAILABLE" }), undefined);
   const g = mapPublicGame({ id: "ign", title: "Portal 2", status: "AVAILABLE", steamUrl: "https://store.steampowered.com/app/620/Portal_2/", store: "Steam" })!;
-  assert.equal(g.id, "620");
+  assert.equal(g.id, "620");          // id não numérico → usa o da Steam
+  const g2 = mapPublicGame({ id: 100013, title: "Portal 2", status: "AVAILABLE", steamUrl: "https://store.steampowered.com/app/620/Portal_2/" })!;
+  assert.equal(g2.id, "100013");      // id numérico do catálogo GFN é o de lançamento
+  assert.equal(g2.altId, "620");
+  assert.ok(g2.imageUrl!.includes("/620/"));
   assert.ok(g.imageUrl!.includes("/620/library_600x900_2x.jpg"));
   const raw = [
     { id: 5, title: "Zeta", status: "AVAILABLE", store: "Epic" },

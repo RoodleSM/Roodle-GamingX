@@ -93,6 +93,7 @@ export function buildCreateBody(appId: string, settings: StreamSettings, deviceI
   };
 }
 
+
 /** Corpo do PUT que retoma uma sessão já existente (não renegocia codec/resolução; igual ao build_resume_body do OpenNOW). */
 export function buildResumeBody(appId: string, settings: StreamSettings, deviceId: string) {
   const src: any = buildCreateBody(appId, settings, deviceId).sessionRequestData;

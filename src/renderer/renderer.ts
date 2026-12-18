@@ -94,7 +94,7 @@ function tile(g: Game): HTMLElement {
   const lbl = document.createElement("span"); lbl.textContent = free ? "Grátis" : paid ? "Pago" : (g.store || "Nuvem");
   badge.append(lbl);
   b.append(art, t, badge);
-  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl));
+  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl, g.altId));
   return b;
 }
 
@@ -289,7 +289,7 @@ function pcard(g: Game, first: boolean, label: string): HTMLElement {
   go.innerHTML = `<div class="pl">${PLAY_ICON}<span></span></div><div class="trk"></div>`;
   (go.querySelector("span") as HTMLElement).textContent = label;
   b.append(nm, go);
-  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl));
+  b.addEventListener("click", () => void play(g.id, g.title, g.imageUrl, g.altId));
   return b;
 }
 let homeSeq = 0;
@@ -365,7 +365,7 @@ async function refreshRemote() {
     if (r) $("resume-text").textContent = `Há um jogo aberto na nuvem (app ${r.appId}). Retome de onde parou ou encerre para liberar.`;
   } catch { banner.hidden = true; }
 }
-$("resume-go").addEventListener("click", () => { if (remoteApp) void play(remoteApp, undefined); });
+$("resume-go").addEventListener("click", () => { if (remoteApp) void play(remoteApp, loadRecents().find((g) => g.id === remoteApp)?.title); });
 $("resume-end").addEventListener("click", async () => {
   $("resume-banner").hidden = true;
   try { await api.session.endRemote(); toast("Sessão encerrada."); } catch (e) { toast(cleanError(e)); await refreshRemote(); }
@@ -493,7 +493,7 @@ const offProgress = api.session.onProgress((p) => {
 });
 void offProgress;
 
-async function play(appId: string, title: string | undefined, imageUrl?: string) {
+async function play(appId: string, title: string | undefined, imageUrl?: string, altId?: string) {
   if (playing) return;
   playing = true;
   rememberRecent(appId, title, imageUrl);
@@ -503,7 +503,12 @@ async function play(appId: string, title: string | undefined, imageUrl?: string)
   $("launch-detail").textContent = title ?? "";
   let keep = false;
   try {
-    const prepared = await api.session.prepare(appId, title);
+    let prepared: PreparedSession;
+    try { prepared = await api.session.prepare(appId, title); } catch (e) {
+      // ID de catálogo recusado (ENTITLEMENT): tenta o ID alternativo (Steam) antes de desistir.
+      if (altId && /ENTITLEMENT|HTTP 403/i.test(cleanError(e))) prepared = await api.session.prepare(altId, title);
+      else throw e;
+    }
     const settings = await api.settings.get();
     keep = (await runStream(prepared, settings)) === "dropped";
   } catch (e) {

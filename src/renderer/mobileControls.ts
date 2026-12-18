@@ -30,6 +30,7 @@ export interface MobileControlsOptions {
   kv: KV;
   haptic?: (ms: number) => void;
   onGuide?: () => void;
+  video?: HTMLVideoElement;
 }
 
 /** Junta trackpad por toque + gamepad virtual + controles físicos num só ciclo de vida. */

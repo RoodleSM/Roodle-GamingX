@@ -4,6 +4,8 @@ export type { AccountConnection, SyncPhase };
 
 export interface Game {
   id: string; title: string; store: string; imageUrl?: string;
+  /** ID alternativo para tentar se a GFN recusar o principal (ENTITLEMENT). */
+  altId?: string;
   /** Só no catálogo da loja. */
   genres?: string[]; free?: boolean; optimized?: boolean; order?: number;
 }
