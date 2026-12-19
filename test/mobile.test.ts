@@ -6,6 +6,7 @@ import { toGamepadState, mergeStates, padBitmap } from "../src/renderer/gamepad.
 import { VirtualKeyboardModel } from "../src/renderer/virtualKeyboard.js";
 import { attachPads } from "../src/renderer/padInput.js";
 import { loadPrefs, savePrefs, DEFAULT_PREFS } from "../src/renderer/prefs.js";
+import { springStep, scrollKick, gooeyEdges, wave } from "../src/renderer/motion.js";
 import { nativeFetch, nativeSocketFactory } from "../src/mobile/nativeNet.js";
 import { SignalingClient } from "../src/engine/signaling.js";
 
@@ -144,8 +145,13 @@ test("prefs: valores inválidos voltam ao padrão e são limitados", () => {
   const m = new Map<string, string>();
   const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
-  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0, stretch: true, hints: true });
-  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2, stretch: true, hints: true });
+  savePrefs(kv, { pad: false, trackpad: true, sensitivity: 99, padOpacity: 0, stretch: true, hints: true, anim: true, jelly: true });
+  assert.deepEqual(loadPrefs(kv), { pad: false, trackpad: true, sensitivity: 4, padOpacity: 0.2, stretch: true, hints: true, anim: true, jelly: true });
+  // animações/gelatina: padrão ligado, valores salvos são respeitados e lixo volta ao padrão
+  savePrefs(kv, { ...DEFAULT_PREFS, anim: false, jelly: false });
+  assert.deepEqual([loadPrefs(kv).anim, loadPrefs(kv).jelly], [false, false]);
+  m.set("gfn.ui", JSON.stringify({ anim: "não", jelly: 1 }));
+  assert.deepEqual([loadPrefs(kv).anim, loadPrefs(kv).jelly], [true, true]);
   m.set("gfn.ui", "{");
   assert.deepEqual(loadPrefs(kv), DEFAULT_PREFS);
 });
@@ -224,4 +230,24 @@ test("prefs: esticar vídeo vem ligado e é persistido", () => {
   assert.equal(loadPrefs(kv).stretch, true);
   savePrefs(kv, { ...DEFAULT_PREFS, stretch: false });
   assert.equal(loadPrefs(kv).stretch, false);
+});
+
+test("gelatina: a mola amortecida oscila e assenta em 0; o empurrão da rolagem é limitado e vai contra o movimento", () => {
+  const st = { x: 10, v: 0 };
+  let crossed = false, maxAbs = 0;
+  for (let i = 0; i < 200; i++) { springStep(st); if (st.x < 0) crossed = true; maxAbs = Math.max(maxAbs, Math.abs(st.x)); }
+  assert.ok(crossed, "passa do ponto (balança)");
+  assert.ok(maxAbs <= 10.01, "não cresce");
+  assert.ok(Math.abs(st.x) < 0.05 && Math.abs(st.v) < 0.05, "assenta");
+  assert.equal(scrollKick(0, 100), 16);                      // limite
+  assert.equal(scrollKick(0, -100), -16);
+  assert.equal(scrollKick(0, 10), 6);                        // rolar para baixo (+) deixa os itens para baixo (+): ficam para trás
+  assert.ok(wave(0, 5) < wave(4, 5) && wave(0, 1) === 0.45);  // os de baixo acompanham mais
+});
+
+test("gelatina: a borda da frente anda primeiro (e a de trás estica)", () => {
+  assert.deepEqual(gooeyEdges("x", true), { lead: "right", trail: "left" });
+  assert.deepEqual(gooeyEdges("x", false), { lead: "left", trail: "right" });
+  assert.deepEqual(gooeyEdges("y", true), { lead: "bottom", trail: "top" });
+  assert.deepEqual(gooeyEdges("y", false), { lead: "top", trail: "bottom" });
 });

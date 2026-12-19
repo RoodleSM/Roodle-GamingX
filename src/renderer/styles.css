@@ -42,7 +42,6 @@ dialog form { align-items:stretch; min-width:300px; } dialog label { display:fle
 .menu-btn:active { opacity:1; }
 .sheet { position:absolute; top:max(60px, calc(env(safe-area-inset-top) + 52px)); left:50%; transform:translateX(-50%); z-index:6; width:min(420px, 92vw); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; }
 .opt { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.opt input[type=checkbox] { width:24px; min-height:24px; accent-color:var(--accent); }
 .opt input[type=range] { flex:1; max-width:200px; accent-color:var(--accent); padding:0; border:0; background:none; }
 .modal { z-index:8; }
 .vpad-root { position:absolute; inset:0; pointer-events:none; --vpad-opacity:.55; }
@@ -387,3 +386,125 @@ dialog select, dialog input { background:#0c0b0e; }
 .recent-hint p { margin:0; font-size:max(13px, 2.2vh); }
 .pcard.first.noart { background:linear-gradient(160deg,#3a0f17,#130d12); }
 .pcard.first.noart .nm { display:flex; position:absolute; inset:0 0 10vh 0; align-items:center; justify-content:center; text-align:center; padding:2vh; background:none; font-size:2.8vh; }
+
+/* ================= Animações de navegação e modo gelatina =================
+   html[data-anim="on"]  -> transições de tela, indicador deslizante, entrada dos cartões
+   html[data-jelly="on"] -> tudo elástico (estica, quica, balança) nas configurações, no menu do jogo e nos botões
+   Sem style="" no HTML (a CSP bloqueia): atrasos vêm de :nth-child ou de variáveis definidas pelo JS. */
+:root { --spring:cubic-bezier(.34,1.56,.64,1); --spring-hard:cubic-bezier(.3,1.9,.5,1); --out:cubic-bezier(.16,1,.3,1); }
+.bt-title span:nth-child(1){--i:0}.bt-title span:nth-child(2){--i:1}.bt-title span:nth-child(3){--i:2}.bt-title span:nth-child(4){--i:3}.bt-title span:nth-child(5){--i:4}.bt-title span:nth-child(6){--i:5}
+.bt-ticks i:nth-child(1){--t:0}.bt-ticks i:nth-child(2){--t:1}.bt-ticks i:nth-child(3){--t:2}.bt-ticks i:nth-child(4){--t:3}.bt-ticks i:nth-child(5){--t:4}.bt-ticks i:nth-child(6){--t:5}.bt-ticks i:nth-child(7){--t:6}.bt-ticks i:nth-child(8){--t:7}.bt-ticks i:nth-child(9){--t:8}.bt-ticks i:nth-child(10){--t:9}.bt-ticks i:nth-child(11){--t:10}.bt-ticks i:nth-child(12){--t:11}.bt-ticks i:nth-child(13){--t:12}.bt-ticks i:nth-child(14){--t:13}.bt-ticks i:nth-child(15){--t:14}.bt-ticks i:nth-child(16){--t:15}.bt-ticks i:nth-child(17){--t:16}.bt-ticks i:nth-child(18){--t:17}.bt-ticks i:nth-child(19){--t:18}.bt-ticks i:nth-child(20){--t:19}.bt-ticks i:nth-child(21){--t:20}.bt-ticks i:nth-child(22){--t:21}.bt-ticks i:nth-child(23){--t:22}.bt-ticks i:nth-child(24){--t:23}.bt-ticks i:nth-child(25){--t:24}.bt-ticks i:nth-child(26){--t:25}.bt-ticks i:nth-child(27){--t:26}.bt-ticks i:nth-child(28){--t:27}
+.spane > :nth-child(1){--n:0}.spane > :nth-child(2){--n:1}.spane > :nth-child(3){--n:2}.spane > :nth-child(4){--n:3}.spane > :nth-child(5){--n:4}.spane > :nth-child(6){--n:5}.spane > :nth-child(7){--n:6}.spane > :nth-child(8){--n:7}.spane > :nth-child(9){--n:8}.spane > :nth-child(10){--n:9}.spane > :nth-child(11){--n:10}.spane > :nth-child(12){--n:11}
+
+/* ---- chave (.sw) com tamanho por variável (a do menu do jogo é menor) ---- */
+.sw { --sw-w:8vh; --sw-h:4.6vh; width:var(--sw-w); height:var(--sw-h); flex:none; }
+.sw i::after { top:calc(var(--sw-h) * .1087); left:calc(var(--sw-h) * .1087); width:calc(var(--sw-h) * .739); height:calc(var(--sw-h) * .739); }
+.sw input:checked + i::after { transform:translateX(calc(var(--sw-w) - var(--sw-h))); }
+.sheet .sw { --sw-w:7.4vh; --sw-h:4.2vh; }
+
+/* ---- indicador deslizante: menu de navegação e abas das configurações ---- */
+.pill { position:relative; }
+.nav { z-index:1; }
+.nav-ind { position:absolute; top:.6vh; bottom:.6vh; left:0; right:0; border-radius:99px; background:linear-gradient(#3a0d14,#150a0d); box-shadow:inset 0 0 0 1px #e0203388, 0 0 3vh #e0203355, inset 0 -1.6vh 2.4vh -1vh #e02033; pointer-events:none; opacity:0; z-index:0; }
+.nav-ind.ready { opacity:1; }
+.nav.on { background:none; box-shadow:none; width:19vh; }
+@media (max-aspect-ratio: 4/3) { .nav.on { width:14vw; } }
+.sd-tabs { position:relative; }
+.stab { z-index:1; }
+.tab-ind { position:absolute; left:0; right:2vh; top:0; bottom:0; border-radius:2vh; background:linear-gradient(90deg,#8e1424,#5c0f1a 70%,#3a0b13); box-shadow:inset 0 0 0 1px #ff3b4e33; pointer-events:none; opacity:0; z-index:0; }
+.tab-ind::before { content:""; position:absolute; left:0; top:12%; bottom:12%; width:.7vh; border-radius:0 1vh 1vh 0; background:#ff3b4e; }
+.tab-ind.ready { opacity:1; }
+.stab.on { background:none; box-shadow:none; }
+.stab.on::before { display:none; }
+.sd-logo { height:7.4vh; width:7.4vh; border-radius:22%; object-fit:cover; box-shadow:0 0 1.4vh #e0203388; flex:none; }
+
+/* ---- navegação: página entra deslizando (sentido da aba) ---- */
+html[data-anim="on"] .enter-fwd { animation:pgfwd .46s var(--out) backwards; }
+html[data-anim="on"] .enter-back { animation:pgback .46s var(--out) backwards; }
+html[data-anim="on"][data-jelly="on"] .enter-fwd { animation:pgjf .78s ease-out backwards; }
+html[data-anim="on"][data-jelly="on"] .enter-back { animation:pgjb .78s ease-out backwards; }
+@keyframes pgfwd { from { opacity:0; translate:7vh 0; } }
+@keyframes pgback { from { opacity:0; translate:-7vh 0; } }
+@keyframes pgjf { 0% { opacity:0; translate:10vh 0; scale:.94 1.02; } 45% { opacity:1; translate:-1.6vh 0; scale:1.025 .99; } 70% { translate:.6vh 0; scale:.996 1.003; } 100% { translate:0 0; scale:1; } }
+@keyframes pgjb { 0% { opacity:0; translate:-10vh 0; scale:.94 1.02; } 45% { opacity:1; translate:1.6vh 0; scale:1.025 .99; } 70% { translate:-.6vh 0; scale:.996 1.003; } 100% { translate:0 0; scale:1; } }
+html[data-anim="on"] .venter { animation:venter .4s var(--out) backwards; }
+@keyframes venter { from { opacity:0; scale:.985; } }
+
+/* ---- cartões entram em sequência ---- */
+html[data-anim="on"] .pop { animation:popin .5s var(--out) backwards; animation-delay:calc(var(--i, 0) * 45ms); }
+html[data-anim="on"][data-jelly="on"] .pop { animation:popjelly .8s ease-out backwards; animation-delay:calc(var(--i, 0) * 45ms); }
+@keyframes popin { from { opacity:0; translate:0 2.4vh; scale:.94; } }
+@keyframes popjelly { 0% { opacity:0; translate:0 3.6vh; scale:.7 .6; } 45% { opacity:1; translate:0 -.7vh; scale:1.07 1.1; } 68% { translate:0 .25vh; scale:.97 .96; } 86% { scale:1.012 1.016; } 100% { translate:0 0; scale:1; } }
+
+/* ---- toque: encolhe e volta com mola (sem gelatina) ---- */
+html[data-anim="on"]:not([data-jelly="on"]) :is(.pcard,.tile,.hero,.cat,.chip,.nav,.mini,.stab,.sd-foot button,.game) { transition:scale .32s var(--spring); }
+html[data-anim="on"]:not([data-jelly="on"]) :is(.pcard,.tile,.hero,.cat,.chip,.nav,.mini,.stab,.sd-foot button,.game):active { scale:.965; transition-duration:.08s; }
+
+/* ---- janelas: configurações, contas, confirmação ---- */
+#settings[open]::backdrop, #accounts[open]::backdrop { animation:fadein .3s ease-out; }
+#settings.closing::backdrop, #accounts.closing::backdrop { animation:fadeout .25s ease-in forwards; }
+html:is([data-anim="on"],[data-jelly="on"]) :is(#settings[open]:not(.closing) .sd, #accounts[open]:not(.closing) .card, .modal:not([hidden]) .card) { animation:sdpop .38s var(--out) backwards; }
+html[data-jelly="on"] :is(#settings[open]:not(.closing) .sd, #accounts[open]:not(.closing) .card, .modal:not([hidden]) .card) { animation:jellypop .85s ease-out backwards; }
+html:is([data-anim="on"],[data-jelly="on"]) :is(#settings.closing .sd, #accounts.closing .card) { animation:sdout .2s ease-in forwards; }
+html[data-jelly="on"] :is(#settings.closing .sd, #accounts.closing .card) { animation:jellyout .32s ease-in forwards; }
+html:is([data-anim="on"],[data-jelly="on"]) .modal:not([hidden]) { animation:fadein .25s ease-out; }
+@keyframes fadein { from { opacity:0; } }
+@keyframes fadeout { to { opacity:0; } }
+@keyframes sdpop { from { opacity:0; translate:0 2.4vh; scale:.94; } }
+@keyframes sdout { to { opacity:0; translate:0 1.6vh; scale:.96; } }
+@keyframes jellypop { 0% { opacity:0; scale:.55 .3; } 30% { opacity:1; scale:1.07 1.12; } 48% { scale:.95 .93; } 64% { scale:1.03 1.035; } 80% { scale:.99 .992; } 100% { scale:1; } }
+@keyframes jellyout { 0% { scale:1; } 28% { scale:1.05 .95; } 100% { opacity:0; scale:.6 .3; } }
+#settings.closing, #accounts.closing { pointer-events:none; }
+
+/* linhas e abas aparecem em cascata (também ao trocar de aba) */
+html:is([data-anim="on"],[data-jelly="on"]) #settings[open]:not(.closing) .spane:not([hidden]) > .srow { animation:rowin .42s var(--out) backwards; animation-delay:calc(var(--n, 0) * 45ms + 40ms); }
+html[data-jelly="on"] #settings[open]:not(.closing) .spane:not([hidden]) > .srow { animation:rowjelly .75s ease-out backwards; animation-delay:calc(var(--n, 0) * 45ms + 40ms); }
+@keyframes rowin { from { opacity:0; translate:3vh 0; } }
+@keyframes rowjelly { 0% { opacity:0; translate:6vh 0; scale:.9 1.08; } 50% { opacity:1; translate:-1vh 0; scale:1.035 .975; } 75% { translate:.3vh 0; scale:.995 1.01; } 100% { translate:0 0; scale:1; } }
+html[data-jelly="on"] #settings[open]:not(.closing) .stab { animation:tabjelly .7s ease-out backwards; }
+html[data-jelly="on"] #settings[open]:not(.closing) .stab:nth-of-type(2) { animation-delay:.05s; }
+html[data-jelly="on"] #settings[open]:not(.closing) .stab:nth-of-type(3) { animation-delay:.1s; }
+html[data-jelly="on"] #settings[open]:not(.closing) .stab:nth-of-type(4) { animation-delay:.15s; }
+html[data-jelly="on"] #settings[open]:not(.closing) .stab:nth-of-type(5) { animation-delay:.2s; }
+@keyframes tabjelly { 0% { opacity:0; translate:-4vh 0; scale:.9 1.1; } 50% { opacity:1; translate:.8vh 0; scale:1.04 .97; } 100% { translate:0 0; scale:1; } }
+
+/* ---- menu do jogo ---- */
+.sheet { left:0; right:0; margin:0 auto; transform:none; transform-origin:50% 0; width:min(96vh, 92vw); max-height:calc(100% - max(70px, calc(env(safe-area-inset-top) + 62px))); overflow-y:auto; scrollbar-width:none; border-radius:2.6vh; padding:1.6vh; gap:1vh; background:linear-gradient(160deg,#17141a,#0b0a0d 60%,#12090c); border:1px solid #ffffff22; box-shadow:0 3vh 8vh #000c, inset 0 1px 0 #ffffff10; }
+.sheet::-webkit-scrollbar { display:none; }
+.sheet .opt { min-height:8.4vh; padding:1vh 2vh; border-radius:1.8vh; background:linear-gradient(#1a171d,#121014); border:1px solid #ffffff12; font-size:max(13px, 2.7vh); font-weight:500; }
+.sheet .opt input[type=range] { max-width:26vh; min-height:0; height:4.4vh; padding:0; accent-color:#e02033; }
+.sheet .row { flex-wrap:nowrap; gap:1vh; }
+.sheet .row button { flex:1; min-height:0; height:8.4vh; border-radius:1.8vh; font-size:max(13px, 2.6vh); }
+.sheet #btn-menu-exit { color:#ff6b7a; border-color:#e0203366; }
+html:is([data-anim="on"],[data-jelly="on"]) .sheet:not([hidden]):not(.closing) { animation:sheetin .3s var(--out) backwards; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) { animation:sheetjelly .9s ease-out backwards; }
+html:is([data-anim="on"],[data-jelly="on"]) .sheet.closing { animation:sheetout .17s ease-in forwards; pointer-events:none; }
+html[data-jelly="on"] .sheet.closing { animation:sheetjout .26s ease-in forwards; }
+@keyframes sheetin { from { opacity:0; translate:0 -2vh; scale:.94; } }
+@keyframes sheetout { to { opacity:0; translate:0 -1.4vh; scale:.96; } }
+@keyframes sheetjelly { 0% { opacity:0; scale:.4 .1; translate:0 -3vh; } 30% { opacity:1; scale:1.06 1.14; translate:0 .6vh; } 50% { scale:.96 .93; } 68% { scale:1.025 1.035; } 84% { scale:.994 .99; } 100% { scale:1; translate:0 0; } }
+@keyframes sheetjout { 0% { scale:1; } 30% { scale:1.04 1.05; } 100% { opacity:0; scale:.5 .1; translate:0 -3vh; } }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt, html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .row button { animation:rowjelly .7s ease-out backwards; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt:nth-child(2) { animation-delay:.04s; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt:nth-child(3) { animation-delay:.08s; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt:nth-child(4) { animation-delay:.12s; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt:nth-child(5) { animation-delay:.16s; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .opt:nth-child(6) { animation-delay:.2s; }
+html[data-jelly="on"] .sheet:not([hidden]):not(.closing) .row button { animation-delay:.24s; }
+
+/* ---- aviso (toast) ---- */
+html:is([data-anim="on"],[data-jelly="on"]) .toast.toast-in { animation:toastin .4s var(--out); }
+html[data-jelly="on"] .toast.toast-in { animation:toastjelly .8s ease-out; }
+@keyframes toastin { from { opacity:0; translate:0 3vh; } }
+@keyframes toastjelly { 0% { opacity:0; translate:0 5vh; scale:.6 .4; } 35% { opacity:1; translate:0 -.8vh; scale:1.06 1.12; } 55% { scale:.97 .94; translate:0 .2vh; } 75% { scale:1.015 1.02; } 100% { translate:0 0; scale:1; } }
+
+/* ---- gelatina: amassa ao tocar, balança ao soltar ---- */
+html[data-jelly="on"] .jpress { scale:.93 .88; transition:scale .08s ease-out; }
+html[data-jelly="on"] .jwob { animation:jwob .7s ease-out; }
+html[data-jelly="on"] .srow.jwob, html[data-jelly="on"] .opt.jwob { animation:jwobrow .65s ease-out; }
+html[data-jelly="on"] .sw.jwob i::after { animation:thumbjel .65s ease-out; }
+html[data-jelly="on"] .sw i::after { transition:transform .5s var(--spring-hard), background .15s; }
+html[data-jelly="on"] .sw i { transition:background .15s, border-color .15s; }
+@keyframes jwob { 0% { scale:.93 .88; } 24% { scale:1.08 1.1; } 44% { scale:.975 .965; } 64% { scale:1.02 1.025; } 82% { scale:.995 .996; } 100% { scale:1; } }
+@keyframes jwobrow { 0% { scale:1; } 20% { scale:1.03 .95; } 40% { scale:.985 1.03; } 60% { scale:1.01 .99; } 80% { scale:.998 1.003; } 100% { scale:1; } }
+@keyframes thumbjel { 0% { scale:1; } 30% { scale:1.6 .76; } 55% { scale:.88 1.14; } 75% { scale:1.08 .97; } 100% { scale:1; } }

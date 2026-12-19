@@ -13,6 +13,8 @@ export interface MobileControls {
   setSensitivity(v: number): void;
   setPadOpacity(v: number): void;
   setStretch(on: boolean): void;
+  /** Modo gelatina (menus elásticos): vale no app inteiro. */
+  setJelly(on: boolean): void;
   /** Teclado virtual (não persistido: começa fechado). Esconde o gamepad virtual enquanto aberto. */
   setKeyboard(on: boolean): void;
   readonly keyboardOpen: boolean;
@@ -63,6 +65,7 @@ export function attachMobileControls(o: MobileControlsOptions): MobileControls {
     setTrackpad(on) { prefs.trackpad = on; save(); },
     setSensitivity(v) { prefs.sensitivity = Math.min(4, Math.max(0.5, v)); trackpad.sensitivity = prefs.sensitivity; save(); },
     setStretch(on) { prefs.stretch = on; save(); },
+    setJelly(on) { prefs.jelly = on; save(); },
     setPadOpacity(v) { prefs.padOpacity = Math.min(1, Math.max(0.2, v)); save(); },
     setKeyboard(on) { kb.setVisible(on); apply(); },
     get keyboardOpen() { return kb.visible; },

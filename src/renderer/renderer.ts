@@ -6,6 +6,7 @@ import { attachCapture } from "./capture.js";
 import { attachMobileControls, type MobileControls } from "./mobileControls.js";
 import { safeKV } from "../mobile/api.js";
 import { loadPrefs, savePrefs, DEFAULT_PREFS } from "./prefs.js";
+import { applyMotion, attachJelly, attachJellyScroll, closeDialog, isShown, placeIndicator, replay, setShown, stagger } from "./motion.js";
 import { DEFAULT_SETTINGS } from "../engine/types.js";
 import { IpcSignaling } from "./ipcSignaling.js";
 import { cleanError, progressText } from "./progress.js";
@@ -13,13 +14,29 @@ import { cleanError, progressText } from "./progress.js";
 const api: MobileApi = window.gfn;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const views = ["login", "library", "launch", "stream"] as const;
-const show = (name: (typeof views)[number]) => views.forEach((v) => ($(`view-${v}`).hidden = v !== name));
+const show = (name: (typeof views)[number]) => {
+  views.forEach((v) => ($(`view-${v}`).hidden = v !== name));
+  if (name === "login" || name === "library") replay($(`view-${name}`), "venter", 600);
+};
+
+// ---------- animações (Aparência: "Animações de navegação" e "Modo gelatina") ----------
+(function initMotion() {
+  const kv = safeKV();
+  let p = loadPrefs(kv);
+  let saved = false; try { saved = kv.getItem("gfn.ui") !== null; } catch { /* sem armazenamento */ }
+  let reduced = false; try { reduced = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* sem matchMedia */ }
+  // Primeira abertura com "remover animações" ligado no Android: começa desligado (dá para ligar nas configurações).
+  if (!saved && reduced) { p = { ...p, anim: false, jelly: false }; savePrefs(kv, p); }
+  applyMotion(p);
+  attachJelly();
+})();
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function toast(message: string) {
   const el = $("toast");
   el.textContent = message;
   el.hidden = false;
+  el.classList.remove("toast-in"); void el.offsetWidth; el.classList.add("toast-in");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.hidden = true), 15000);
 }
@@ -162,7 +179,9 @@ function showResults(list: Game[], title: string, back: boolean) {
 }
 function moreResults() {
   const next = currentList.slice(shown, shown + PAGE_N);
+  const first = shown === 0;
   $("grid").append(...next.map(tile));
+  if (first) stagger($("grid").children);
   shown += next.length;
   $("grid-more").hidden = shown >= currentList.length;
 }
@@ -183,6 +202,7 @@ function showCatList() {
     return b;
   });
   $("cat-list").replaceChildren(...items);
+  stagger($("cat-list").children);
   if (!items.length) $("library-status").textContent = "O catálogo não trouxe dados de gênero.";
 }
 
@@ -197,6 +217,7 @@ function renderSections(all: Game[]) {
     b.addEventListener("click", () => { cat = c.label; renderStore(); });
     return b;
   }));
+  stagger($("row-featured").children); stagger($("row-cats").children); stagger($("row-news").children);
 }
 
 async function renderStore() {
@@ -240,8 +261,13 @@ function loadLibrary(_query?: string) { return libMode === "mine" ? renderMine()
 type Page = "home" | "lib" | "store";
 let page: Page = "home";
 const NAV: Record<Page, string> = { home: "nav-home", lib: "nav-lib", store: "nav-store" };
+const ORDER: Record<Page, number> = { home: 0, lib: 1, store: 2 };
+const pill = document.querySelector<HTMLElement>(".pill")!;
+function syncNav(animate: boolean, forward: boolean) { placeIndicator($("nav-ind"), pill, $(NAV[page]), "x", animate, forward); }
+window.addEventListener("resize", () => syncNav(false, true));
 function setPage(p: Page) {
-  const changed = p !== page;
+  const prev = page;
+  const changed = p !== prev;
   page = p;
   for (const k of Object.keys(NAV) as Page[]) {
     $(NAV[k]).classList.toggle("on", k === p);
@@ -249,6 +275,9 @@ function setPage(p: Page) {
   }
   $("page-home").hidden = p !== "home";
   $("page-grid").hidden = p === "home";
+  const forward = ORDER[p] > ORDER[prev];
+  syncNav(changed, forward);
+  if (changed) { const pg = p === "home" ? $("page-home") : $("page-grid"); pg.classList.remove("enter-fwd", "enter-back"); replay(pg, forward ? "enter-fwd" : "enter-back"); }
   if (p === "home") { void renderHome(); return; }
   libMode = p === "lib" ? "mine" : "catalog";
   if (changed) { $<HTMLInputElement>("search").value = ""; chip = "all"; cat = undefined; resultsMode = undefined; }
@@ -319,9 +348,11 @@ async function renderHome() {
       return;
     }
     box.replaceChildren(...items.map((g, i) => pcard(g, i === 0, i < played ? "Continuar" : "Jogar")));
+    stagger(box.children);
   };
+  const cached = !!mineCache;
   if (mineCache) draw(mineCache); else box.replaceChildren(homeHint("Carregando a sua biblioteca…"));
-  try { mineCache ??= await api.library.list(); draw(mineCache); }
+  try { mineCache ??= await api.library.list(); if (!cached) draw(mineCache); }
   catch (e) { if (seq === homeSeq && !mineCache) box.replaceChildren(homeHint(`Não foi possível carregar a sua biblioteca: ${cleanError(e)}`, ["Tentar de novo", () => void renderHome()])); }
 }
 $("hero").addEventListener("click", () => setPage("store"));
@@ -397,16 +428,39 @@ function fillBitrate(v: number) {
   sel.replaceChildren(...list.map((n) => { const o = document.createElement("option"); o.value = o.textContent = String(n); return o; }));
   sel.value = String(v);
 }
-function showTab(k: string) {
-  dlg.querySelectorAll<HTMLElement>(".stab").forEach((t) => { const on = t.dataset.tab === k; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); });
-  dlg.querySelectorAll<HTMLElement>(".spane").forEach((p) => (p.hidden = p.dataset.pane !== k));
+const tabsBox = dlg.querySelector<HTMLElement>(".sd-tabs")!;
+const panesBox = dlg.querySelector<HTMLElement>(".sd-panes")!;
+const tabInd = document.createElement("i"); tabInd.className = "tab-ind"; tabInd.setAttribute("aria-hidden", "true"); tabsBox.prepend(tabInd);
+let tabIdx = 0;
+function placeTab(animate: boolean, forward = true) {
+  const t = tabsBox.querySelector<HTMLElement>(".stab.on");
+  if (dlg.open && t) placeIndicator(tabInd, tabsBox, t, "y", animate, forward);
 }
+function showTab(k: string) {
+  const tabs = [...dlg.querySelectorAll<HTMLElement>(".stab")];
+  tabs.forEach((t) => { const on = t.dataset.tab === k; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); });
+  dlg.querySelectorAll<HTMLElement>(".spane").forEach((p) => (p.hidden = p.dataset.pane !== k));
+  const idx = Math.max(0, tabs.findIndex((t) => t.dataset.tab === k));
+  const forward = idx >= tabIdx, changed = idx !== tabIdx;
+  tabIdx = idx;
+  panesBox.scrollTop = 0;
+  placeTab(changed, forward);
+}
+attachJellyScroll(panesBox, () => [...dlg.querySelectorAll<HTMLElement>(".spane:not([hidden]) > *")]);
 dlg.querySelectorAll<HTMLElement>(".stab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab!)));
 function fillUi(p: ReturnType<typeof loadPrefs>) {
   uiVal("set-stretch").checked = p.stretch; uiVal("set-hints").checked = p.hints;
   uiVal("set-pad").checked = p.pad; uiVal("set-trackpad").checked = p.trackpad;
   uiVal("set-sens").value = String(p.sensitivity); uiVal("set-opacity").value = String(p.padOpacity);
+  uiVal("set-anim").checked = p.anim; uiVal("set-jelly").checked = p.jelly;
 }
+// Prévia ao vivo: o efeito aparece na hora; "Cancelar" volta ao que estava salvo.
+const previewMotion = () => applyMotion({ anim: uiVal("set-anim").checked, jelly: uiVal("set-jelly").checked });
+uiVal("set-anim").addEventListener("change", previewMotion);
+uiVal("set-jelly").addEventListener("change", previewMotion);
+dlg.addEventListener("close", () => applyMotion(loadPrefs(safeKV())));
+dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeDialog(dlg, "cancel"); });
+dlg.querySelector<HTMLButtonElement>('button[value="cancel"]')!.addEventListener("click", (e) => { e.preventDefault(); closeDialog(dlg, "cancel"); });
 function fillStream(s: StreamSettings) {
   for (const k of ["resolution", "fps", "codec", "keyboardLayout"]) { const el = form.elements.namedItem(k) as HTMLSelectElement | null; if (el) el.value = String((s as any)[k]); }
   fillBitrate(Number(s.maxBitrateKbps) || 50000);
@@ -416,24 +470,29 @@ $("btn-settings").addEventListener("click", async () => {
   fillUi(loadPrefs(safeKV()));
   showTab("stream");
   dlg.showModal();
+  placeTab(false);
 });
-$("set-reset").addEventListener("click", () => { fillStream(DEFAULT_SETTINGS); fillUi(DEFAULT_PREFS); toast("Padrões restaurados. Toque em Salvar para aplicar."); });
+$("set-reset").addEventListener("click", () => { fillStream(DEFAULT_SETTINGS); fillUi(DEFAULT_PREFS); previewMotion(); toast("Padrões restaurados. Toque em Salvar para aplicar."); });
 form.addEventListener("submit", async (e) => {
   const action = (e.submitter as HTMLButtonElement | null)?.value;
   if (action !== "ok") return;
+  e.preventDefault();                       // salva primeiro e fecha com animação
   const d = new FormData(form);
   const partial: Partial<StreamSettings> = {
     resolution: String(d.get("resolution")), fps: Number(d.get("fps")), maxBitrateKbps: Number(d.get("maxBitrateKbps")),
     codec: d.get("codec") as StreamSettings["codec"], keyboardLayout: String(d.get("keyboardLayout")),
   };
-  await api.settings.set(partial);
+  try { await api.settings.set(partial); } catch (err) { toast(cleanError(err)); return; }
   savePrefs(safeKV(), {
     ...loadPrefs(safeKV()),
     stretch: uiVal("set-stretch").checked, hints: uiVal("set-hints").checked,
     pad: uiVal("set-pad").checked, trackpad: uiVal("set-trackpad").checked,
     sensitivity: Math.min(4, Math.max(0.5, Number(uiVal("set-sens").value) || DEFAULT_PREFS.sensitivity)),
     padOpacity: Math.min(1, Math.max(0.2, Number(uiVal("set-opacity").value) || DEFAULT_PREFS.padOpacity)),
+    anim: uiVal("set-anim").checked, jelly: uiVal("set-jelly").checked,
   });
+  previewMotion();
+  closeDialog(dlg, "ok");
 });
 
 // ---------- contas de jogos ----------
@@ -489,14 +548,14 @@ async function renderAccounts() {
 }
 $("btn-accounts").addEventListener("click", () => { dlg.close(); accDlg.showModal(); void renderAccounts(); });
 $("acc-refresh").addEventListener("click", () => void renderAccounts());
-$("acc-close").addEventListener("click", () => { void api.accounts.cancelLink(); accDlg.close(); if (libMode === "mine") void loadLibrary($<HTMLInputElement>("search").value); });
+$("acc-close").addEventListener("click", () => { void api.accounts.cancelLink(); closeDialog(accDlg); if (libMode === "mine") void loadLibrary($<HTMLInputElement>("search").value); });
 
 // ---------- jogar ----------
 let playing = false;
 let backAction: (() => void) | undefined;   // definido durante launch/stream
 api.onBack(() => {
   if (accDlg.hasAttribute("open")) { $("acc-close").click(); return; }
-  if ($("settings").hasAttribute("open")) { $<HTMLDialogElement>("settings").close(); return; }
+  if ($("settings").hasAttribute("open")) { closeDialog(dlg, "cancel"); return; }
   if (backAction) backAction(); else if (page !== "home") setPage("home"); else api.exitApp();
 });
 $("btn-cancel-launch").addEventListener("click", () => void api.session.cancel());
@@ -628,7 +687,8 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
 
     const confirm = $("confirm");
     const menu = $("menu");
-    const toggleMenu = (on = menu.hidden) => { menu.hidden = !on; };
+    const toggleMenu = (on = !isShown(menu)) => setShown(menu, on);
+    attachJellyScroll(menu, () => [...menu.children] as HTMLElement[]);
     $("btn-exit-yes").onclick = () => finish();
     $("btn-exit-no").onclick = () => { confirm.hidden = true; };
     $("btn-menu").onclick = () => toggleMenu();
@@ -657,6 +717,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
       $<HTMLInputElement>("opt-trackpad").checked = p.trackpad;
       $<HTMLInputElement>("opt-sens").value = String(p.sensitivity);
       $<HTMLInputElement>("opt-opacity").value = String(p.padOpacity);
+      $<HTMLInputElement>("opt-jelly").checked = p.jelly;
     };
     sync();
     $<HTMLInputElement>("opt-stretch").onchange = (e) => controls!.setStretch((e.target as HTMLInputElement).checked);
@@ -664,6 +725,7 @@ function runStream(prepared: PreparedSession, settings: StreamSettings): Promise
     $<HTMLInputElement>("opt-trackpad").onchange = (e) => controls!.setTrackpad((e.target as HTMLInputElement).checked);
     $<HTMLInputElement>("opt-sens").oninput = (e) => controls!.setSensitivity(Number((e.target as HTMLInputElement).value));
     $<HTMLInputElement>("opt-opacity").oninput = (e) => controls!.setPadOpacity(Number((e.target as HTMLInputElement).value));
+    $<HTMLInputElement>("opt-jelly").onchange = (e) => { controls!.setJelly((e.target as HTMLInputElement).checked); applyMotion(controls!.prefs); };
     $("opt-stats").onclick = () => { toggleStats(); toggleMenu(false); };
 
     stream.start().catch((e) => { finished || (detach?.(), finish(e as Error)); });
