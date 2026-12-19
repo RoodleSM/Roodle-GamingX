@@ -49,9 +49,10 @@ Requisitos: Node ≥ 20; para o APK, JDK 17 + Android SDK.
 
 ```bash
 npm install
-npm run typecheck && npm test         # 40 testes (protocolo, motor, gestos, gamepad, rede nativa)
+npm run typecheck && npm test         # 64 testes (protocolo, motor, gestos, gamepad, rede nativa, animações)
 npm run build                         # gera www/
 node e2e/mobile.e2e.mjs               # E2E no Chromium (precisa de `npm i --no-save playwright` + Chromium)
+E2E_CPU=4 node e2e/mobile.e2e.mjs     # o mesmo, simulando um computador 4x mais lento (como o do GitHub)
 npm run android:apk                   # sync + gradle assembleDebug  → android/app/build/outputs/apk/debug/
 ```
 

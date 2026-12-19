@@ -132,12 +132,34 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 await page.addInitScript(fakeNative);
+await page.addInitScript(() => { window.__anim = []; document.addEventListener("animationstart", (e) => window.__anim.push(e.animationName), true); });
 await page.goto(url);
 const cdp = await ctx.newCDPSession(page);
+if (process.env.E2E_CPU) await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.E2E_CPU) });
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 const center = async (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
 const received = () => page.evaluate(() => window.__server.received.filter((p) => p.length > 4));
 const clear = () => page.evaluate(() => (window.__server.received.length = 0));
+// Esperas por evento, não por tempo: o servidor do GitHub é bem mais lento que o meu computador, e medir
+// posição no meio de uma animação (ou procurar uma animação que já acabou) reprova à toa.
+const animNames = () => page.evaluate(() => window.__anim.slice());
+const resetAnims = () => page.evaluate(() => (window.__anim.length = 0));
+const animStarted = (name, ms = 4000) => page.waitForFunction((n) => window.__anim.includes(n), name, { timeout: ms }).then(() => true, () => false);
+// Espera todas as animações/transições FINITAS acabarem (as infinitas, como o brilho da barra de carregamento, não contam).
+const settle = (ms = 6000) => page.evaluate(async (limit) => {
+  const t0 = performance.now();
+  const running = () => document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime));
+  for (;;) {
+    const now = running();
+    if (!now.length) {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // pega as que começam no próximo quadro
+      if (!running().length) return true;
+      continue;
+    }
+    if (performance.now() - t0 > limit) return false;
+    await Promise.race([Promise.allSettled(now.map((a) => a.finished)), new Promise((r) => setTimeout(r, 1200))]);
+  }
+}, ms);
 
 // ---- login real (device flow via HTTP nativo)
 await page.waitForSelector("#view-login:not([hidden])");
@@ -162,6 +184,7 @@ check("início mostra as descobertas", (await page.locator(".tile").count()) ===
 const homeNames = () => page.$$eval("#recent .pcard", (els) => els.map((e) => e.getAttribute("aria-label").split(": ").slice(1).join(": ")));
 const libNames = ["Hades", "Celeste", "Hollow Knight", "Dead Cells", "Stardew Valley", "Control", "Cyberpunk 2077"];
 check("Continue jogando: no máximo 5 cartões, todos da biblioteca (7 jogos na conta)", (await homeNames()).length === 5 && (await homeNames()).every((n) => libNames.includes(n)), JSON.stringify(await homeNames()));
+await settle(); // os cartões entram em sequência (~0,8 s): o alinhamento só vale depois que assentam
 check("Continue jogando: cartões centralizados", await page.evaluate(() => { const box = document.getElementById("recent").getBoundingClientRect(), c = [...document.querySelectorAll("#recent .pcard")], l = c[0].getBoundingClientRect().left - box.left, r = box.right - c.at(-1).getBoundingClientRect().right; return Math.abs(l - r) < 12; }));
 check("primeiro cartão tem destaque e botão Continuar/Jogar", /Jogar|Continuar/.test(await page.textContent(".pcard.first .go")));
 await page.waitForSelector("#boot", { state: "detached", timeout: 8000 }).then(() => check("tela de abertura some sozinha depois do carregamento", true), () => check("tela de abertura some sozinha depois do carregamento", false));
@@ -222,78 +245,78 @@ await page.waitForFunction(() => !document.getElementById("accounts").hasAttribu
 
 // ---- animações de navegação e modo gelatina
 const motion = () => page.evaluate(() => ({ anim: document.documentElement.dataset.anim, jelly: document.documentElement.dataset.jelly, ui: JSON.parse(localStorage.getItem("gfn.ui") || "{}") }));
-const anims = () => page.evaluate(() => document.getAnimations().map((a) => a.animationName).filter(Boolean));
+const settingsClosed = () => page.waitForFunction(() => !document.getElementById("settings").hasAttribute("open"), null, { timeout: 5000 });
 check("animações e gelatina vêm ligadas por padrão", (await motion()).anim === "on" && (await motion()).jelly === "on");
 await page.tap("#nav-home");
-await page.waitForTimeout(900);
+await settle();
 const geo = () => page.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); const i = r("nav-ind"); const out = {}; for (const k of ["nav-home", "nav-lib", "nav-store"]) { const b = r(k); out[k] = Math.abs((i.left + i.width / 2) - (b.left + b.width / 2)); } return { out, w: i.width, ready: document.getElementById("nav-ind").classList.contains("ready") }; });
 let g1 = await geo();
 check("menu de navegação: o indicador fica sob a aba ativa (Início)", g1.ready && g1.out["nav-home"] < 3, JSON.stringify(g1.out));
+await resetAnims();
 await page.tap("#nav-store");
-await page.waitForTimeout(120);
-const midX = await page.evaluate(() => document.getElementById("nav-ind").getBoundingClientRect().left);
-await shot("5-nav-mid.png");
-await page.waitForTimeout(1000);
+if (process.env.SHOTS) { await page.waitForTimeout(120); await shot("5-nav-mid.png"); }
+await settle();
 let g2 = await geo();
 check("menu de navegação: o indicador desliza até a Loja", g2.out["nav-store"] < 3 && g2.out["nav-home"] > 20, JSON.stringify(g2.out));
-check("a página entra animada no sentido da aba", (await page.evaluate(() => getComputedStyle(document.getElementById("page-grid")).animationName)) !== undefined);
+check("a página entra animada no sentido da aba (Início → Loja: para a frente)", await animStarted("pgjf"), JSON.stringify(await animNames()));
+await resetAnims();
 await page.tap("#nav-home");
-await page.waitForTimeout(1000);
+check("a página entra animada no sentido da aba (Loja → Início: para trás)", await animStarted("pgjb"), JSON.stringify(await animNames()));
+await settle();
+await resetAnims();
 await page.tap("#btn-settings");
 await page.waitForSelector("#settings[open]");
-await page.waitForTimeout(150);
-check("configurações abrem com a animação de gelatina", (await anims()).includes("jellypop"), JSON.stringify(await anims()));
-await shot("5-settings-jelly-mid.png");
-await page.waitForTimeout(1200);
+check("configurações abrem com a animação de gelatina", await animStarted("jellypop"), JSON.stringify(await animNames()));
+if (process.env.SHOTS) { await page.waitForTimeout(150); await shot("5-settings-jelly-mid.png"); }
+await settle();
 await page.tap('.stab[data-tab="look"]');
-await page.waitForTimeout(150);
-await shot("5-settings-look-mid.png");
-await page.waitForTimeout(900);
+if (process.env.SHOTS) { await page.waitForTimeout(150); await shot("5-settings-look-mid.png"); }
+await settle();
 const tabGeo = () => page.evaluate(() => { const i = document.querySelector(".tab-ind").getBoundingClientRect(), b = document.querySelector('.stab[data-tab="look"]').getBoundingClientRect(); return Math.abs((i.top + i.height / 2) - (b.top + b.height / 2)); });
 check("abas das configurações: o indicador acompanha a aba ativa", (await tabGeo()) < 3, String(await tabGeo()));
 check("Aparência traz 'Animações de navegação' e 'Modo gelatina' ligados", (await page.isChecked("#set-anim")) && (await page.isChecked("#set-jelly")));
 await page.uncheck("#set-jelly");
-await page.waitForTimeout(100);
+await page.waitForFunction(() => document.documentElement.dataset.jelly === "off", null, { timeout: 3000 }).catch(() => {});
 check("modo gelatina: prévia ao vivo ao desligar", (await motion()).jelly === "off");
 await page.tap("#settings button[value=cancel]");
-await page.waitForFunction(() => !document.getElementById("settings").hasAttribute("open"), null, { timeout: 5000 });
+await settingsClosed();
+await page.waitForFunction(() => document.documentElement.dataset.jelly === "on", null, { timeout: 3000 }).catch(() => {});
 check("cancelar desfaz a prévia (volta ao que estava salvo)", (await motion()).jelly === "on" && (await motion()).ui.jelly !== false);
 await page.tap("#btn-settings");
 await page.waitForSelector("#settings[open]");
-await page.waitForTimeout(1300);
+await settle();
 await page.tap('.stab[data-tab="stream"]');
-await page.waitForTimeout(1200);
+await settle();
 const sc = await page.evaluate(() => { const p = document.querySelector(".sd-panes"); return { max: p.scrollHeight - p.clientHeight }; });
 if (sc.max > 20) {
   await page.evaluate(() => { document.querySelector(".sd-panes").scrollTop = 70; });
-  await page.waitForTimeout(60);
-  const moved = await page.evaluate(() => [...document.querySelectorAll(".spane:not([hidden]) > .srow")].some((r) => /translateY\(-?[1-9]/.test(r.style.transform) || /translateY\(-?0\.[2-9]/.test(r.style.transform)));
-  check("gelatina na rolagem: os itens ficam para trás e balançam", moved);
-  await page.waitForTimeout(1800);
-  check("gelatina na rolagem: tudo assenta de volta", await page.evaluate(() => [...document.querySelectorAll(".spane > .srow")].every((r) => r.style.transform === "")));
+  const kicked = () => [...document.querySelectorAll(".spane:not([hidden]) > .srow")].some((r) => /translateY\(-?[1-9]/.test(r.style.transform) || /translateY\(-?0\.[2-9]/.test(r.style.transform));
+  await page.waitForFunction(kicked, null, { polling: "raf", timeout: 3000 }).then(() => check("gelatina na rolagem: os itens ficam para trás e balançam", true), () => check("gelatina na rolagem: os itens ficam para trás e balançam", false));
+  await page.waitForFunction(() => [...document.querySelectorAll(".spane > .srow")].every((r) => r.style.transform === ""), null, { timeout: 5000 }).then(() => check("gelatina na rolagem: tudo assenta de volta", true), () => check("gelatina na rolagem: tudo assenta de volta", false));
 } else check("gelatina na rolagem (painel sem rolagem neste tamanho: ignorado)", true);
 await page.tap('.stab[data-tab="look"]');
-await page.waitForTimeout(500);
+await settle();
 await page.uncheck("#set-jelly");
 await page.tap("#settings button[value=ok]");
-await page.waitForFunction(() => !document.getElementById("settings").hasAttribute("open"), null, { timeout: 5000 });
+await settingsClosed();
 check("salvar com gelatina desligada persiste e aplica", (await motion()).jelly === "off" && (await motion()).ui.jelly === false);
+await resetAnims();
 await page.tap("#btn-settings");
 await page.waitForSelector("#settings[open]");
-await page.waitForTimeout(120);
-check("sem gelatina: configurações abrem com a animação simples (sdpop)", (await anims()).includes("sdpop") && !(await anims()).includes("jellypop"), JSON.stringify(await anims()));
-await page.waitForTimeout(900);
+const simple = await animStarted("sdpop");
+check("sem gelatina: configurações abrem com a animação simples (sdpop)", simple && !(await animNames()).includes("jellypop"), JSON.stringify(await animNames()));
+await settle();
 await page.tap('.stab[data-tab="look"]');
-await page.waitForTimeout(500);
+await settle();
 check("a chave do modo gelatina reflete o que foi salvo (desligado)", !(await page.isChecked("#set-jelly")));
 await page.check("#set-jelly");
 await page.tap("#settings button[value=ok]");
-await page.waitForFunction(() => !document.getElementById("settings").hasAttribute("open"), null, { timeout: 5000 });
+await settingsClosed();
 check("gelatina religada e salva", (await motion()).jelly === "on" && (await motion()).ui.jelly === true);
-await page.waitForTimeout(500);
+await settle();
 await page.tap("#nav-store");
 await page.waitForSelector("#row-news .game");
-await page.waitForTimeout(1200);
+await settle();
 
 // ---- jogar
 await page.tap(".game");
@@ -379,12 +402,12 @@ check("2 dedos descendo = roda (delta Y positivo = rolagem natural)", wh.length 
 
 // ---- menu e preferências
 await page.waitForTimeout(1500); // o Chromium suprime "tap" logo após rolagem com 2 dedos
+await resetAnims();
 await page.tap("#btn-menu");
 await page.waitForSelector("#menu:not([hidden])");
-await page.waitForTimeout(120);
-check("menu do jogo abre com a animação de gelatina", (await anims()).includes("sheetjelly"), JSON.stringify(await anims()));
-await shot("3-menu-mid.png");
-await page.waitForTimeout(1000);
+check("menu do jogo abre com a animação de gelatina", await animStarted("sheetjelly"), JSON.stringify(await animNames()));
+if (process.env.SHOTS) { await page.waitForTimeout(120); await shot("3-menu-mid.png"); }
+await settle();
 await shot("3-menu.png");
 check("menu do jogo: chave do modo gelatina ligada", await page.isChecked("#opt-jelly"));
 await page.uncheck("#opt-jelly");
